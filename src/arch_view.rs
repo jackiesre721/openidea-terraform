@@ -1,9 +1,10 @@
 //! Architecture view: loads `terraform show -json` for the saved plan, caches
 //! the model and coordinates the web view and plan terminal lifecycle.
 
+use crate::status;
 use crate::util::{
-    active_module_dir, cache_path, describe, is_project_relative, module_title, now_secs, plan_file_exists,
-    plan_file_path, project_tf_files, storage_get, terminal_key, terraform_args, terraform_command, tf_error, truncate,
+    active_module_dir, cache_path, describe, is_project_relative, now_secs, plan_file_exists, plan_file_path,
+    project_tf_files, storage_get, terminal_key, terraform_args, terraform_command, tf_error, truncate,
 };
 use crate::{
     ARCH_VIEW, PLAN_FILE, STORE_PLAN_MODULE, STORE_PLANNING, STORE_REVEAL, TERM_APPLY, TERM_DESTROY, TERM_INIT,
@@ -91,7 +92,7 @@ impl TerraformTools {
         let out_arg = format!("-out={PLAN_FILE}");
         let args = terraform_args(module_rel, &["plan", out_arg.as_str()]);
         let key = terminal_key(TERM_PLAN, module_rel);
-        let title = module_title("Terraform: Plan", module_rel);
+        let title = status::terminal_title(project, module_rel, "Terraform: Plan");
         host::open_terminal_session(&key, &title, &Command::new("terraform").args(args)).map_err(tf_error)?;
         host::storage::set(STORE_PLANNING, &root)?;
         host::storage::set(STORE_PLAN_MODULE, module_rel)?;
@@ -171,7 +172,19 @@ impl TerraformTools {
             }
             "plan" => {
                 let project = ctx.project().ok_or("no open project")?;
-                let module_rel = active_module_dir(ctx);
+                let module_rel = match active_module_dir(ctx) {
+                    Some(module_rel) => module_rel,
+                    None => match storage_get(STORE_PLAN_MODULE) {
+                        Some(module_rel) => module_rel,
+                        None => {
+                            self.post_status(
+                                "error",
+                                Some("Open a Terraform file so the plugin knows which module to plan."),
+                            );
+                            return Ok(());
+                        }
+                    },
+                };
                 if let Err(error) = self.start_plan(&project, &module_rel, true) {
                     self.post_status("error", Some(&describe(&error)));
                 }

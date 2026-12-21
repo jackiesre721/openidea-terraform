@@ -48,10 +48,6 @@ pub(crate) fn module_title(base: &str, module_rel: &str) -> String {
     if module_rel.is_empty() { base.to_owned() } else { format!("{base} · {module_rel}") }
 }
 
-pub(crate) fn module_label_for_prompt(module_rel: &str) -> String {
-    if module_rel.is_empty() { "the project root".to_owned() } else { format!("`{module_rel}`") }
-}
-
 pub(crate) fn open_terminal(module_rel: &str, base_key: &str, title: &str, args: &[&str]) -> Result<(), Error> {
     let key = terminal_key(base_key, module_rel);
     let title = module_title(title, module_rel);
@@ -78,21 +74,27 @@ pub(crate) fn is_terraform_file_path(path: &str) -> bool {
     .any(|suffix| lower.ends_with(suffix))
 }
 
-/// Directory of the active Terraform file relative to the project root, or
-/// empty for the project root. Matches how vscode-terraform scopes init,
-/// validate, plan and apply to the module containing the open file.
-pub(crate) fn active_module_dir(ctx: &Invocation) -> String {
-    let Some(project) = ctx.project() else { return String::new() };
-    let root = project.root().unwrap_or_default();
-    let Some(editor) = ctx.editor() else { return String::new() };
+/// Joins a module-relative path; the project root has an empty module
+/// directory so no leading slash is added.
+pub(crate) fn module_dir_path(module_rel: &str, name: &str) -> String {
+    if module_rel.is_empty() { name.to_owned() } else { format!("{module_rel}/{name}") }
+}
+
+/// Directory of the active Terraform file relative to the project root.
+/// `Some("")` is the project root; `None` means no Terraform file is focused
+/// (the caller must let the user choose a target instead of assuming root).
+pub(crate) fn active_module_dir(ctx: &Invocation) -> Option<String> {
+    let project = ctx.project()?;
+    let root = project.root().ok()?;
+    let editor = ctx.editor()?;
     let path = editor.path();
     if !is_terraform_file_path(&path) {
-        return String::new();
+        return None;
     }
-    let Some(parent) = Path::new(&path).parent() else { return String::new() };
-    let Ok(relative) = parent.strip_prefix(Path::new(&root)) else { return String::new() };
+    let parent = Path::new(&path).parent()?;
+    let relative = parent.strip_prefix(Path::new(&root)).ok()?;
     let relative = relative.to_string_lossy().replace('\\', "/");
-    if relative.split('/').any(|part| part == "..") { String::new() } else { relative.trim_matches('/').to_owned() }
+    if relative.split('/').any(|part| part == "..") { None } else { Some(relative.trim_matches('/').to_owned()) }
 }
 
 /// FNV-1a 64-bit: a short stable file name for a project root.

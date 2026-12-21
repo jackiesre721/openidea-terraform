@@ -9,10 +9,10 @@ categories = ["tools"]
 icon = "resources/icons/terraform.svg"
 engines.openidea = "^1.19"
 wasm = "dist/plugin.wasm"
-activation = ["on-command:*", "on-language:terraform", "on-language:terraform-stack", "on-language:terraform-deploy", "on-language:terraform-mock", "on-language:terraform-search", "on-language:terraform-policy", "on-language:terraform-policytest", "on-view:arch", "on-view:explorer", "on-event:terminal-exited"]
+activation = ["on-command:*", "on-language:terraform", "on-language:terraform-stack", "on-language:terraform-deploy", "on-language:terraform-mock", "on-language:terraform-search", "on-language:terraform-policy", "on-language:terraform-policytest", "on-view:arch", "on-view:explorer", "on-event:terminal-exited", "on-event:file-opened", "on-event:editor-focused", "on-event:document-changed"]
 
 [capabilities]
-required = ["project.read", "storage", "editor.read"]
+required = ["project.read", "storage", "editor.read", "events"]
 optional = ["process:terraform", "process:terraform-ls"]
 
 [[contributes.commands]]
@@ -30,6 +30,11 @@ id = "validate"
 title = "Terraform: Validate"
 category = "Terraform"
 icon = "green-checkmark"
+
+[[contributes.commands]]
+id = "health"
+title = "Terraform: Check Module Health"
+category = "Terraform"
 
 [[contributes.commands]]
 id = "fmt"
@@ -128,6 +133,10 @@ command = "visualize"
 menu = "tools"
 command = "plan-visualize"
 
+[[contributes.menus]]
+menu = "tools"
+command = "health"
+
 # Editor tab bar buttons while a Terraform file is open.
 [[contributes.menus]]
 menu = "editor.title"
@@ -153,6 +162,11 @@ when = "editorLang == terraform || editorLang == terraform-vars"
 [[contributes.menus]]
 menu = "editor.context"
 command = "validate"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "health"
 when = "editorLang == terraform || editorLang == terraform-vars"
 
 [[contributes.menus]]
@@ -206,3 +220,8 @@ schema = "settings.schema.json"
 [[contributes.snippets]]
 language = "terraform"
 path = "resources/snippets/terraform.json"
+
+[[contributes.iconThemes]]
+id = "terraform"
+label = "Terraform File Icons"
+path = "resources/icons/terraform-theme.json"

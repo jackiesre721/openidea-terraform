@@ -1,0 +1,155 @@
+{
+  "iconDefinitions": {
+    "tf-resource": "resources/icons/theme/tf-resource.svg",
+    "tf-main": "resources/icons/theme/tf-main.svg",
+    "tf-variables": "resources/icons/theme/tf-variables.svg",
+    "tf-outputs": "resources/icons/theme/tf-outputs.svg",
+    "tf-providers": "resources/icons/theme/tf-providers.svg",
+    "tf-versions": "resources/icons/theme/tf-versions.svg",
+    "tf-locals": "resources/icons/theme/tf-locals.svg",
+    "tf-vars": "resources/icons/theme/tf-vars.svg",
+    "tf-lock": "resources/icons/theme/tf-lock.svg",
+    "tf-state": "resources/icons/theme/tf-state.svg",
+    "tf-stack": "resources/icons/theme/tf-stack.svg",
+    "tf-deploy": "resources/icons/theme/tf-deploy.svg",
+    "tf-mock": "resources/icons/theme/tf-mock.svg",
+    "tf-search": "resources/icons/theme/tf-search.svg",
+    "tf-policy": "resources/icons/theme/tf-policy.svg",
+    "brand-redis": "resources/icons/theme/brand-redis.svg",
+    "brand-kafka": "resources/icons/theme/brand-kafka.svg",
+    "brand-mysql": "resources/icons/theme/brand-mysql.svg",
+    "brand-mariadb": "resources/icons/theme/brand-mariadb.svg",
+    "brand-mongodb": "resources/icons/theme/brand-mongodb.svg",
+    "brand-postgresql": "resources/icons/theme/brand-postgresql.svg",
+    "brand-nginx": "resources/icons/theme/brand-nginx.svg",
+    "brand-gitlab": "resources/icons/theme/brand-gitlab.svg",
+    "brand-docker": "resources/icons/theme/brand-docker.svg",
+    "brand-kubernetes": "resources/icons/theme/brand-kubernetes.svg",
+    "brand-rabbitmq": "resources/icons/theme/brand-rabbitmq.svg",
+    "brand-elasticsearch": "resources/icons/theme/brand-elasticsearch.svg",
+    "brand-opensearch": "resources/icons/theme/brand-opensearch.svg",
+    "brand-prometheus": "resources/icons/theme/brand-prometheus.svg",
+    "brand-grafana": "resources/icons/theme/brand-grafana.svg",
+    "brand-consul": "resources/icons/theme/brand-consul.svg",
+    "brand-vault": "resources/icons/theme/brand-vault.svg",
+    "tf-database": "resources/icons/theme/tf-database.svg"
+  },
+  "fileExtensions": {
+    "tf": "tf-resource",
+    "tofu": "tf-resource",
+    "tfvars": "tf-vars",
+    "tfstate": "tf-state",
+    "tfstate.backup": "tf-state",
+    "tfcomponent.hcl": "tf-stack",
+    "tfdeploy.hcl": "tf-deploy",
+    "tfmock.hcl": "tf-mock",
+    "tfquery.hcl": "tf-search",
+    "policy.hcl": "tf-policy",
+    "policytest.hcl": "tf-policy",
+    "tftest.hcl": "tf-mock",
+    "hcl": "tf-resource"
+  },
+  "fileNames": {
+    "main.tf": "tf-main",
+    "variables.tf": "tf-variables",
+    "outputs.tf": "tf-outputs",
+    "providers.tf": "tf-providers",
+    "versions.tf": "tf-versions",
+    "terraform.tf": "tf-versions",
+    "locals.tf": "tf-locals",
+    ".terraform.lock.hcl": "tf-lock",
+    "terraform.tfvars": "tf-vars"
+  },
+  "patterns": [
+    {
+      "pattern": ".*redis.*\\.tf$",
+      "icon": "brand-redis",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*kafka.*\\.tf$",
+      "icon": "brand-kafka",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*mysql.*\\.tf$",
+      "icon": "brand-mysql",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*mariadb.*\\.tf$",
+      "icon": "brand-mariadb",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*mongo.*\\.tf$",
+      "icon": "brand-mongodb",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*postgres.*\\.tf$",
+      "icon": "brand-postgresql",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*nginx.*\\.tf$",
+      "icon": "brand-nginx",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*gitlab.*\\.tf$",
+      "icon": "brand-gitlab",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*docker.*\\.tf$",
+      "icon": "brand-docker",
+      "ignoreCase": true
+    },
+    {
+      "pattern": "(^|[-_.])(kubernetes|k8s|ack|eks|gke)([-_.]|$).*\\.tf$",
+      "icon": "brand-kubernetes",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*rabbit.*\\.tf$",
+      "icon": "brand-rabbitmq",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*elasticsearch.*\\.tf$",
+      "icon": "brand-elasticsearch",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*opensearch.*\\.tf$",
+      "icon": "brand-opensearch",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*prometheus.*\\.tf$",
+      "icon": "brand-prometheus",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*grafana.*\\.tf$",
+      "icon": "brand-grafana",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*consul.*\\.tf$",
+      "icon": "brand-consul",
+      "ignoreCase": true
+    },
+    {
+      "pattern": ".*vault.*\\.tf$",
+      "icon": "brand-vault",
+      "ignoreCase": true
+    },
+    {
+      "pattern": "(^|[-_.])rds([-_.]|$).*\\.tf$",
+      "icon": "tf-database",
+      "ignoreCase": true
+    }
+  ]
+}

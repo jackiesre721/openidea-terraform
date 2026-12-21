@@ -66,7 +66,7 @@
 
 插件是按需激活的：打开项目本身不会自动弹窗，Terraform 文件打开后才会加载代码。可以用这些入口：
 
-- **状态栏**：右下角/状态栏的 **Terraform** 按钮，点击打开 **Terraform Architecture** 视图（空状态里有“生成计划并可视化”按钮）。
+- **状态栏**：显示当前模块、Workspace、是否已初始化以及计划状态（无计划 / 计划就绪 / 计划过期），点击展开菜单可直接执行 Init / Validate / 健康检查 / Plan & Visualize / Apply / Destroy / Refresh / Outputs / Workspace 等命令；未聚焦 Terraform 文件时显示“未选择模块”，可点击菜单选择目标模块。
 - **编辑器标签栏**：打开 `.tf` / `.tfvars` 文件后，编辑器右上角出现 ▶（生成计划并可视化）和架构图标（查看架构图）两个按钮。
 - **编辑器右键菜单**：在 Terraform 文件上右键，可直接看到 Plan & Visualize、Show Architecture、Validate、Format Files、Init、Show Outputs。
 - **通知提示**：首次打开 `.tf` 文件激活插件时会弹出一条带操作按钮的提示（同一台机器 12 小时内只提示一次）。
@@ -76,19 +76,20 @@
 
 ## 命令
 
-所有命令都在 **Terraform** 分类下，可在 Search Everywhere（Actions）或 **Tools** 菜单中找到；Plan/Validate/Format/Init/Init Current Folder/Show Outputs 也在 Terraform 文件的右键菜单里。**Plan、Validate、Apply、Init Current Folder、Workspace、Output 等命令会按当前打开的 Terraform 文件所在目录（模块目录）执行**（`terraform -chdir=<module>`），与 vscode-terraform 一致，因此多模块/多环境仓库可以直接在对应模块里运行。
+所有命令都在 **Terraform** 分类下，可在 Search Everywhere（Actions）或 **Tools** 菜单中找到；Plan/Validate/Health/Format/Init/Init Current Folder/Show Outputs 也在 Terraform 文件的右键菜单里。**Plan、Validate、Health、Apply、Init Current Folder、Workspace、Output 等命令会按当前打开的 Terraform 文件所在目录（模块目录）执行**（`terraform -chdir=<module>`），与 vscode-terraform 一致，因此多模块/多环境仓库可以直接在对应模块里运行。**未聚焦任何 Terraform 文件时不会静默回退到项目根目录**，而是弹出模块选择器，由用户明确选择目标（取消则命令中止）。
 
 | 命令 | 行为 |
 | ---- | ---- |
 | Terraform: Init | 在项目根目录的终端运行 `terraform init` |
 | Terraform: Init Current Folder | 在**当前 Terraform 文件所在目录**运行 `terraform init`（多模块仓库常用） |
 | Terraform: Validate | 运行 `terraform validate -json`，把诊断发布到 Problems，并弹出错误/警告数量通知 |
+| Terraform: Check Module Health | 只读检查当前模块：Terraform CLI 版本、是否初始化、Workspace、已保存计划是否过期、Backend、本地状态文件与校验结果，并在只读标签页中给出健康报告 |
 | Terraform: Format Files | 当前编辑器是 Terraform 文件时格式化该文件，否则运行 `terraform fmt -recursive` |
 | Terraform: Plan | 在当前模块目录运行 `terraform plan -out=.openidea.tfplan`，成功后后台刷新架构图 |
 | Terraform: Plan & Visualize | 同上，并自动打开 **Terraform Architecture** 视图 |
 | Terraform: Show Architecture | 打开架构图视图（有缓存或已存在的 `.openidea.tfplan` 时自动加载） |
-| Terraform: Apply | 确认后应用当前模块：有已保存计划则 `terraform apply .openidea.tfplan`，否则运行 `terraform apply` |
-| Terraform: Destroy | 二次确认后在终端运行 `terraform destroy` |
+| Terraform: Apply | 确认后应用当前模块：有已保存计划则 `terraform apply .openidea.tfplan`，否则运行 `terraform apply`。确认框会显示目标模块、Workspace、计划是否过期以及计划摘要（新增/更新/替换/删除数量，以及将删除或替换的资源列表）；若计划已过期，会优先提示重新生成计划 |
+| Terraform: Destroy | 确认框显示目标模块与 Workspace，并要求输入模块目录名（根目录为项目目录名）后才会在终端运行 `terraform destroy` |
 | Terraform: Refresh State | 在终端运行 `terraform refresh` |
 | Terraform: Show Outputs | 运行 `terraform output -json`，在只读 JSON 标签页中打开 |
 | Terraform: Select Workspace | 列出工作区并选择，切换后提示结果 |
@@ -113,6 +114,7 @@
 | `project.read`（必需） | 读取项目根目录、查找/读取 `.tf` 文件、发布 Problems 诊断、打开声明位置 |
 | `storage`（必需） | 记录正在执行的计划和校验诊断文件列表，空闲回收后仍能续上状态 |
 | `editor.read`（必需） | 获取当前编辑器路径，`fmt` 决定格式化单个文件还是递归格式化 |
+| `events`（必需，低风险） | 监听文件打开/聚焦/编辑事件，在 `module` / `resource` 行尾刷新数据库引擎标签 |
 | `process:terraform`（可选，高风险） | 运行 `terraform` CLI、打开终端会话 |
 | `process:terraform-ls`（可选，高风险） | 为 Stack/Deploy/Mock/Search/Policy/PolicyTest 文件启动 terraform-ls 语言服务器 |
 
@@ -137,7 +139,7 @@ openidea-plugin link .
 # 方式 B：在 OpenIDEA 里 Settings › Plugins › Install Plugin from Disk… 选择本目录
 ```
 
-首次加载时在 Settings › Plugins › Terraform Tools 批准权限：`project.read`、`storage`、`editor.read`，以及可选的 `process:terraform`（运行 terraform CLI）和 `process:terraform-ls`（为 Stack/Policy/Search/Mock/Deploy 文件启动语言服务器）。安装 `terraform-ls` 后可用 **Terraform: Open Plugin Permissions** 快速打开权限页。
+首次加载时在 Settings › Plugins › Terraform Tools 批准权限：`project.read`、`storage`、`editor.read`、`events`，以及可选的 `process:terraform`（运行 terraform CLI）和 `process:terraform-ls`（为 Stack/Policy/Search/Mock/Deploy 文件启动语言服务器）。安装 `terraform-ls` 后可用 **Terraform: Open Plugin Permissions** 快速打开权限页。
 
 ## 开发
 
@@ -223,7 +225,7 @@ Settings › Plugins › Terraform Tools：
 ## 已知限制与后续方向
 
 - `terraform plan` 要求先执行过 `terraform init`（否则终端会显示 Terraform 自己的报错，按提示先 Init 即可）。
-- 工作区/模块目录：Plan/Validate/Apply/Destroy/Refresh/Output/Workspace 等命令按当前打开的 Terraform 文件所在模块目录执行；没有打开 Terraform 文件时回退到项目根目录。
+- 工作区/模块目录：Plan/Validate/Health/Apply/Destroy/Refresh/Output/Workspace 等命令按当前打开的 Terraform 文件所在模块目录执行；没有打开 Terraform 文件时会弹出模块选择器，不再静默使用项目根目录。
 - Plan 文件使用当前模块目录下的 `.openidea.tfplan`，不会自动修改项目的 `.gitignore`。
 - `terraform-ls` 的格式化、补全等仍由内置语言服务器提供；本插件不重复实现。
 - 暂不包含：HCP Terraform（Workspace / Run 视图与 token 登录）与 Terraform MCP Server 注册；MCP 可先在 Settings › Agents › MCP 中配置 `hashicorp/terraform-mcp-server`。

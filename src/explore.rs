@@ -477,16 +477,34 @@ struct RawProvider {
     name: String,
 }
 
+struct RawVariable {
+    name: String,
+    description: Option<String>,
+}
+
+struct RawOutput {
+    name: String,
+    description: Option<String>,
+}
+
 #[derive(Default)]
 struct ParsedFile {
     modules: Vec<RawModule>,
     provider_blocks: Vec<RawProvider>,
     required: Vec<RawRequired>,
+    variables: Vec<RawVariable>,
+    outputs: Vec<RawOutput>,
+    resources: u32,
+    data_sources: u32,
 }
 
 enum Frame {
     Module { name: String, source: Option<String>, version: Option<String> },
     Provider { name: String },
+    Variable { name: String, description: Option<String> },
+    Output { name: String, description: Option<String> },
+    Resource,
+    DataSource,
     Terraform,
     RequiredProviders,
     ReqProvider { name: String, source: Option<String>, version: Option<String> },
@@ -527,6 +545,10 @@ fn parse_tokens(tokens: &[Token]) -> ParsedFile {
                             Frame::Module { name: name.clone(), source: None, version: None }
                         }
                         (true, _, "provider", [name]) => Frame::Provider { name: name.clone() },
+                        (true, _, "variable", [name]) => Frame::Variable { name: name.clone(), description: None },
+                        (true, _, "output", [name]) => Frame::Output { name: name.clone(), description: None },
+                        (true, _, "resource", [_, _]) => Frame::Resource,
+                        (true, _, "data", [_, _]) => Frame::DataSource,
                         (true, _, "terraform", []) => Frame::Terraform,
                         (_, true, "required_providers", []) => Frame::RequiredProviders,
                         _ => Frame::Other,
@@ -545,6 +567,13 @@ fn parse_tokens(tokens: &[Token]) -> ParsedFile {
                     match stack.last_mut() {
                         Some(Frame::Module { source, version, .. } | Frame::ReqProvider { source, version, .. }) => {
                             record_attribute(&word, value, source, version)
+                        }
+                        Some(Frame::Variable { description, .. } | Frame::Output { description, .. }) => {
+                            if word == "description"
+                                && let Some(value) = value
+                            {
+                                *description = Some(value);
+                            }
                         }
                         Some(Frame::RequiredProviders) if opens_brace => {
                             stack.push(Frame::ReqProvider { name: word, source: None, version: None });
@@ -583,7 +612,38 @@ fn finish_frame(frame: Frame, out: &mut ParsedFile) {
         Frame::ReqProvider { name, source, version } => {
             out.required.push(RawRequired { name, source, version });
         }
+        Frame::Variable { name, description } => out.variables.push(RawVariable { name, description }),
+        Frame::Output { name, description } => out.outputs.push(RawOutput { name, description }),
+        Frame::Resource => out.resources += 1,
+        Frame::DataSource => out.data_sources += 1,
         Frame::Terraform | Frame::RequiredProviders | Frame::Other => {}
+    }
+}
+
+/// Declared variables, outputs and resource counts of a module's files.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ModuleSummary {
+    pub variables: Vec<(String, Option<String>)>,
+    pub outputs: Vec<(String, Option<String>)>,
+    pub resources: u32,
+    pub data_sources: u32,
+}
+
+impl ModuleSummary {
+    pub fn from_files(files: &[(String, String)]) -> Self {
+        let mut summary = ModuleSummary::default();
+        for (_, text) in files {
+            let parsed = parse_tokens(&tokenize(text));
+            summary.variables.extend(parsed.variables.into_iter().map(|v| (v.name, v.description)));
+            summary.outputs.extend(parsed.outputs.into_iter().map(|o| (o.name, o.description)));
+            summary.resources += parsed.resources;
+            summary.data_sources += parsed.data_sources;
+        }
+        summary.variables.sort_by(|a, b| a.0.cmp(&b.0));
+        summary.variables.dedup_by(|a, b| a.0 == b.0);
+        summary.outputs.sort_by(|a, b| a.0.cmp(&b.0));
+        summary.outputs.dedup_by(|a, b| a.0 == b.0);
+        summary
     }
 }
 
@@ -768,6 +828,172 @@ fn skip_module_heredoc(text: &str, start: usize) -> Option<usize> {
         }
     }
     Some(len)
+}
+
+struct RawDeclaration {
+    kind: String,
+    labels: Vec<(usize, usize, String)>,
+    attributes: Vec<(String, String)>,
+}
+
+fn declarations(text: &str) -> Vec<RawDeclaration> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut depth = 0i32;
+    // (block depth, declaration being collected)
+    let mut active: Option<(i32, RawDeclaration)> = None;
+
+    while i < len {
+        let byte = bytes[i];
+        if byte == b'#' || (byte == b'/' && i + 1 < len && bytes[i + 1] == b'/') {
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if byte == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(len);
+            continue;
+        }
+        if byte == b'"' {
+            i = scan_quoted(bytes, i).map_or(i + 1, |(_, _, after)| after);
+            continue;
+        }
+        if byte == b'<' && i + 1 < len && bytes[i + 1] == b'<' {
+            i = skip_module_heredoc(text, i).unwrap_or(i + 1);
+            continue;
+        }
+        if byte == b'{' {
+            depth += 1;
+            i += 1;
+            continue;
+        }
+        if byte == b'}' {
+            if active.as_ref().is_some_and(|(block_depth, _)| *block_depth == depth)
+                && let Some((_, decl)) = active.take()
+            {
+                out.push(decl);
+            }
+            depth -= 1;
+            i += 1;
+            continue;
+        }
+        if byte.is_ascii_alphabetic() || byte == b'_' {
+            let start = i;
+            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'-') {
+                i += 1;
+            }
+            let word = &text[start..i];
+            if active.is_none() && depth == 0 && matches!(word, "module" | "resource" | "data") {
+                let mut j = skip_ws_comments(bytes, i);
+                let mut labels = Vec::new();
+                while j < len && bytes[j] == b'"' {
+                    let Some((ls, le, after)) = scan_quoted(bytes, j) else { break };
+                    labels.push((ls, le, text[ls..le].to_owned()));
+                    j = skip_ws_comments(bytes, after);
+                }
+                if !labels.is_empty() && j < len && bytes[j] == b'{' {
+                    depth += 1;
+                    active = Some((depth, RawDeclaration { kind: word.to_owned(), labels, attributes: Vec::new() }));
+                    i = j + 1;
+                }
+                continue;
+            }
+            if let Some((block_depth, decl)) = active.as_mut()
+                && *block_depth == depth
+            {
+                let j = skip_ws_comments(bytes, i);
+                if j < len && bytes[j] == b'=' {
+                    let k = skip_ws_comments(bytes, j + 1);
+                    if k < len
+                        && bytes[k] == b'"'
+                        && let Some((cs, ce, after)) = scan_quoted(bytes, k)
+                    {
+                        decl.attributes.push((word.to_owned(), text[cs..ce].to_owned()));
+                        i = after;
+                        continue;
+                    }
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// A module or resource block with a database-style `engine` attribute.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EngineMarker {
+    pub label: (usize, usize),
+    pub address: String,
+    pub engine: String,
+    pub engine_version: Option<String>,
+    pub instance_type: Option<String>,
+    pub database: Option<String>,
+    pub service: Option<String>,
+}
+
+fn engine_display(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "mysql" => "MySQL".into(),
+        "postgresql" | "postgres" | "pg" => "PostgreSQL".into(),
+        "mariadb" => "MariaDB".into(),
+        "mssql" | "sqlserver" => "SQL Server".into(),
+        "oracle" => "Oracle".into(),
+        "mongodb" | "mongo" => "MongoDB".into(),
+        "redis" => "Redis".into(),
+        "kafka" => "Kafka".into(),
+        "" => String::new(),
+        other => {
+            let mut chars = other.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        }
+    }
+}
+
+/// Finds `module`/`resource` blocks whose `engine = "..."` attribute identifies a
+/// database engine. `label` is the byte span of the call or resource name.
+pub fn engine_markers(text: &str) -> Vec<EngineMarker> {
+    let mut out = Vec::new();
+    for decl in declarations(text) {
+        let Some(engine_raw) = decl.attributes.iter().find(|(key, _)| key == "engine").map(|(_, v)| v) else {
+            continue;
+        };
+        let Some(label) = decl.labels.last() else { continue };
+        let attr = |key: &str| decl.attributes.iter().find(|(name, _)| name == key).map(|(_, v)| v.clone());
+        let address = match decl.kind.as_str() {
+            "module" => format!("module.{}", label.2),
+            "resource" => {
+                let kind = decl.labels.first().map_or("resource", |l| l.2.as_str());
+                format!("{kind}.{}", label.2)
+            }
+            "data" => {
+                let kind = decl.labels.first().map_or("data", |l| l.2.as_str());
+                format!("data.{kind}.{}", label.2)
+            }
+            _ => label.2.clone(),
+        };
+        out.push(EngineMarker {
+            label: (label.0, label.1),
+            address,
+            engine: engine_display(engine_raw),
+            engine_version: attr("engine_version"),
+            instance_type: attr("instance_type").or_else(|| attr("instance_class")),
+            database: attr("database_name").or_else(|| attr("db_name")),
+            service: attr("service"),
+        });
+    }
+    out
 }
 
 #[cfg(test)]

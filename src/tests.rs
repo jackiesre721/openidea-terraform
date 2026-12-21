@@ -28,9 +28,19 @@ fn plan_json() -> String {
 }
 
 fn host_with_project() -> MockHost {
-    let host = MockHost::install().with_capabilities(&["project.read", "storage", "editor.read", "process:terraform"]);
+    let host = MockHost::install().with_capabilities(&[
+        "project.read",
+        "storage",
+        "editor.read",
+        "events",
+        "process:terraform",
+    ]);
     host.set_project_root(Some("/project"));
     host
+}
+
+fn open_root_editor(host: &MockHost) {
+    host.open_editor("/project/main.tf", "terraform", "resource \"terraform_data\" \"x\" {}\n", &[(0, 0, 0, 0)]);
 }
 
 #[test]
@@ -196,6 +206,7 @@ fn validate_in_module_resolves_diagnostic_paths() {
 fn plan_command_opens_terminal_and_event_loads_model() {
     let host = host_with_project();
     host.add_file("/project/main.tf", "resource \"terraform_data\" \"network\" {}\n");
+    host.open_editor("/project/main.tf", "terraform", "resource \"terraform_data\" \"network\" {}\n", &[(0, 0, 0, 0)]);
     host.add_file(".openidea.tfplan", "binary plan placeholder");
     host.on_process("terraform", |args, _| {
         assert_eq!(args, ["show", "-json", ".openidea.tfplan"]);
@@ -265,6 +276,7 @@ fn open_message_opens_location_and_rejects_traversal() {
 #[test]
 fn validate_publishes_diagnostics_in_problems() {
     let host = host_with_project();
+    open_root_editor(&host);
     host.add_file("/project/main.tf", "resource \"terraform_data\" \"x\" {}\n");
     host.on_process("terraform", |args, _| {
         assert_eq!(args, ["validate", "-json"]);
@@ -332,6 +344,7 @@ fn fmt_targets_open_terraform_file_or_recursive() {
 #[test]
 fn outputs_open_read_only_json_tab() {
     let host = host_with_project();
+    open_root_editor(&host);
     host.on_process("terraform", |args, _| {
         assert_eq!(args, ["output", "-json"]);
         Ok(openidea_plugin::ProcessOutput {
@@ -350,6 +363,7 @@ fn outputs_open_read_only_json_tab() {
 #[test]
 fn apply_confirms_before_opening_terminal() {
     let host = host_with_project();
+    open_root_editor(&host);
     host.add_file(".openidea.tfplan", "binary");
     let mut plugin = TerraformTools::default();
     host.answer_next_prompt(None);
@@ -365,6 +379,7 @@ fn apply_confirms_before_opening_terminal() {
 #[test]
 fn workspace_new_rejects_unsafe_names() {
     let host = host_with_project();
+    open_root_editor(&host);
     let mut plugin = TerraformTools::default();
     host.answer_next_prompt(Some(&["--auto-approve"]));
     let err = plugin.run_command("workspace-new", &host.invocation(), None).unwrap_err();
@@ -379,10 +394,145 @@ fn workspace_new_rejects_unsafe_names() {
 
 #[test]
 fn missing_cli_permission_has_actionable_message() {
-    let host = MockHost::install().with_capabilities(&["project.read", "storage"]);
+    let host = MockHost::install().with_capabilities(&["project.read", "storage", "editor.read", "events"]);
     host.set_project_root(Some("/project"));
+    open_root_editor(&host);
     let mut plugin = TerraformTools::default();
     let err = plugin.run_command("plan", &host.invocation(), None).unwrap_err();
     let Error::Failed(message) = err else { panic!("expected Failed, got {err:?}") };
     assert!(message.contains("process:terraform"));
+}
+
+#[test]
+fn status_bar_shows_active_module_and_menu() {
+    let host = host_with_project();
+    host.add_file("/project/environments/dev/main.tf", "resource \"terraform_data\" \"x\" {}\n");
+    host.add_dir("environments/dev/.terraform");
+    host.open_editor("/project/environments/dev/main.tf", "terraform", "", &[(0, 0, 0, 0)]);
+    let mut plugin = TerraformTools::default();
+    plugin.handle_events(&[], &host.invocation());
+    let items = host.status_items();
+    let status = items.get("terraform").expect("status bar item");
+    assert!(status.text.contains("environments/dev"), "{}", status.text);
+    assert!(status.text.contains("ws default"), "{}", status.text);
+    assert!(status.text.contains("· initialized ·"), "{}", status.text);
+    assert!(status.text.contains("no plan"), "{}", status.text);
+    let menu = host.status_menu("terraform");
+    let commands: Vec<&str> = menu
+        .iter()
+        .filter_map(|entry| match entry {
+            openidea_plugin::StatusMenuEntry::Action { command, .. } => Some(command.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(commands.contains(&"plan-visualize"));
+    assert!(commands.contains(&"apply"));
+    assert!(commands.contains(&"init-current"));
+}
+
+#[test]
+fn module_commands_ask_for_a_target_without_an_active_file() {
+    let host = host_with_project();
+    host.add_file("/project/environments/dev/main.tf", "resource \"terraform_data\" \"x\" {}\n");
+    host.add_file("/project/prod/main.tf", "resource \"terraform_data\" \"y\" {}\n");
+    let mut plugin = TerraformTools::default();
+    host.answer_next_prompt(Some(&["prod"]));
+    plugin.run_command("plan", &host.invocation(), None).unwrap();
+    let key = terminal_key(TERM_PLAN, "prod");
+    assert!(host.finish_terminal(&key).is_some());
+}
+
+#[test]
+fn module_commands_cancel_when_target_picker_is_dismissed() {
+    let host = host_with_project();
+    host.add_file("/project/prod/main.tf", "resource \"terraform_data\" \"y\" {}\n");
+    let mut plugin = TerraformTools::default();
+    host.answer_next_prompt(None);
+    let err = plugin.run_command("plan", &host.invocation(), None).unwrap_err();
+    assert_eq!(err, Error::Cancelled);
+}
+
+#[test]
+fn apply_prompt_names_target_workspace_and_plan_state() {
+    let state = status::ModuleState {
+        module_rel: "environments/dev".into(),
+        workspace: "staging".into(),
+        initialized: true,
+        has_plan: true,
+        plan_stale: true,
+    };
+    let prompt = commands::apply_prompt("environments/dev", true, None, &state, false);
+    assert!(prompt.contains("Target module: environments/dev"));
+    assert!(prompt.contains("Workspace: staging"));
+    assert!(prompt.contains("stale"));
+    let zh = commands::apply_prompt("environments/dev", true, None, &state, true);
+    assert!(zh.contains("目标模块: environments/dev"));
+    assert!(zh.contains("已过期"));
+}
+
+#[test]
+fn destroy_requires_the_typed_module_name() {
+    let host = host_with_project();
+    open_root_editor(&host);
+    let mut plugin = TerraformTools::default();
+    host.answer_next_prompt(Some(&["yes"]));
+    host.answer_next_prompt(Some(&["wrong"]));
+    let err = plugin.run_command("destroy", &host.invocation(), None).unwrap_err();
+    assert!(matches!(err, Error::Failed(_)));
+    assert!(host.finish_terminal(TERM_DESTROY).is_none());
+
+    host.answer_next_prompt(Some(&["yes"]));
+    host.answer_next_prompt(Some(&["project"]));
+    plugin.run_command("destroy", &host.invocation(), None).unwrap();
+    assert!(host.finish_terminal(TERM_DESTROY).is_some());
+}
+
+#[test]
+fn health_checks_cli_init_workspace_plan_and_validate() {
+    let host = host_with_project();
+    host.add_file("/project/main.tf", "resource \"terraform_data\" \"x\" {}\n");
+    host.add_file(".terraform.lock.hcl", "# lock\n");
+    host.add_file(".terraform/terraform.tfstate", r#"{"backend":{"type":"s3"}}"#);
+    open_root_editor(&host);
+    host.on_process("terraform", |args, _| {
+        if args == ["version", "-json"] {
+            Ok(openidea_plugin::ProcessOutput {
+                status: Some(0),
+                stdout: r#"{"terraform_version":"1.9.8"}"#.into(),
+                stderr: String::new(),
+            })
+        } else if args == ["validate", "-json"] {
+            Ok(openidea_plugin::ProcessOutput {
+                status: Some(0),
+                stdout: r#"{"valid":true,"error_count":0,"warning_count":0,"diagnostics":[]}"#.into(),
+                stderr: String::new(),
+            })
+        } else {
+            panic!("unexpected terraform args: {args:?}");
+        }
+    });
+    let mut plugin = TerraformTools::default();
+    plugin.run_command("health", &host.invocation(), None).unwrap();
+    let runs = host.process_runs();
+    assert_eq!(runs.len(), 2);
+    assert!(runs.iter().any(|run| run.args == ["version", "-json"]));
+    assert!(runs.iter().any(|run| run.args == ["validate", "-json"]));
+}
+
+#[test]
+fn health_skips_validate_when_module_is_not_initialized() {
+    let host = host_with_project();
+    host.add_file("/project/main.tf", "resource \"terraform_data\" \"x\" {}\n");
+    open_root_editor(&host);
+    host.on_process("terraform", |args, _| {
+        assert_eq!(args, ["version", "-json"]);
+        Ok(openidea_plugin::ProcessOutput {
+            status: Some(0),
+            stdout: r#"{"terraform_version":"1.9.8"}"#.into(),
+            stderr: String::new(),
+        })
+    });
+    let mut plugin = TerraformTools::default();
+    plugin.run_command("health", &host.invocation(), None).unwrap();
+    assert_eq!(host.process_runs().len(), 1);
 }

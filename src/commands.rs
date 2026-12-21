@@ -2,8 +2,8 @@
 //! first-run hint and bug report generation.
 
 use crate::util::{
-    first_line, host_env_detail, now_secs, percent_encode, storage_get, terraform_args, terraform_command, tf_error,
-    truncate,
+    describe, first_line, host_env_detail, now_secs, percent_encode, storage_get, terraform_args, terraform_command,
+    tf_error, truncate,
 };
 use crate::{STORE_HINT_SHOWN, STORE_VALIDATE_FILES, TerraformTools};
 use openidea_plugin::host::{self, ProcessOptions};
@@ -112,6 +112,204 @@ impl TerraformTools {
         };
         host::notify(level, "Terraform validate", &body);
         Ok(Some(body))
+    }
+
+    /// Read-only health report for one module: CLI, init, workspace, plan
+    /// freshness, validation and backend/state. Never changes state.
+    pub(crate) fn check_health(&self, project: &Project, module_rel: &str) -> Result<Option<String>, Error> {
+        let _task = host::begin_task("Terraform: module health", false);
+        let zh = host::locale().to_lowercase().starts_with("zh");
+        let t = |en: &str, cn: &str| if zh { cn.to_owned() } else { en.to_owned() };
+        let state = crate::status::module_state(project, module_rel);
+        let module = if module_rel.is_empty() { "." } else { module_rel };
+        let mut checks: Vec<(&'static str, String, String)> = Vec::new();
+
+        // Terraform CLI availability and version.
+        let mut cli_ok = false;
+        match project.run_process("terraform", &["version".into(), "-json".into()], None) {
+            Ok(out) if out.status == Some(0) => {
+                let version = serde_json::from_str::<Value>(&out.stdout)
+                    .ok()
+                    .and_then(|value| value.get("terraform_version").and_then(Value::as_str).map(str::to_owned))
+                    .or_else(|| out.stdout.lines().next().map(|line| line.trim().to_owned()))
+                    .filter(|text| !text.is_empty())
+                    .unwrap_or_else(|| "unknown".into());
+                cli_ok = true;
+                checks.push(("ok", t("Terraform CLI", "Terraform CLI"), version));
+            }
+            Ok(out) => {
+                let detail = out.stderr.trim();
+                checks.push((
+                    "fail",
+                    t("Terraform CLI", "Terraform CLI"),
+                    if detail.is_empty() { t("not runnable", "无法运行") } else { truncate(detail, 300) },
+                ));
+            }
+            Err(error) => {
+                checks.push(("fail", t("Terraform CLI", "Terraform CLI"), describe(&error)));
+            }
+        }
+
+        // Init state and provider lock file.
+        let lock_rel = crate::util::module_dir_path(module_rel, ".terraform.lock.hcl");
+        let has_lock = project.exists(&lock_rel).unwrap_or(false);
+        if state.initialized {
+            let detail = if has_lock {
+                t("lock file present", "存在 lock 文件")
+            } else {
+                t(".terraform present", "存在 .terraform")
+            };
+            checks.push(("ok", t("Initialized", "已初始化"), detail));
+        } else {
+            checks.push((
+                "warn",
+                t("Initialized", "已初始化"),
+                t("run Terraform: Init for this module", "运行 Terraform: Init 初始化该模块"),
+            ));
+        }
+
+        // Active workspace.
+        checks.push(("ok", t("Workspace", "Workspace"), state.workspace.clone()));
+
+        // Saved plan freshness.
+        let plan_check = match (state.has_plan, state.plan_stale) {
+            (false, _) => ("warn", t("no saved plan", "没有已保存的计划")),
+            (true, true) => ("warn", t("stale: files changed after the plan", "已过期：生成计划后有文件变更")),
+            (true, false) => ("ok", t("up to date", "最新")),
+        };
+        checks.push((plan_check.0, t("Saved plan", "已保存计划"), plan_check.1));
+
+        // Backend from the init metadata.
+        let backend = project
+            .read_file(&crate::util::module_dir_path(module_rel, ".terraform/terraform.tfstate"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+            .and_then(|value| value.pointer("/backend/type").and_then(Value::as_str).map(str::to_owned));
+        checks.push((
+            "ok",
+            t("Backend", "Backend"),
+            backend.unwrap_or_else(|| t("local (or not initialized)", "local（或尚未初始化）")),
+        ));
+
+        // Local state file presence.
+        let state_file = crate::util::module_dir_path(module_rel, "terraform.tfstate");
+        let has_state = project.exists(&state_file).unwrap_or(false);
+        checks.push((
+            if has_state { "ok" } else { "info" },
+            t("Local state", "本地状态文件"),
+            if has_state {
+                t("terraform.tfstate present", "存在 terraform.tfstate")
+            } else {
+                t("not present (remote backend or not applied yet)", "不存在（远程 backend 或尚未 apply）")
+            },
+        ));
+
+        // Validation.
+        if cli_ok && state.initialized {
+            let args = terraform_args(module_rel, &["validate", "-json"]);
+            match project.run_process("terraform", &args, None) {
+                Ok(out) => match serde_json::from_str::<Value>(out.stdout.trim()) {
+                    Ok(value) => {
+                        let valid = value.get("valid").and_then(Value::as_bool).unwrap_or(false);
+                        let errors = value.get("error_count").and_then(Value::as_u64).unwrap_or(0);
+                        let warnings = value.get("warning_count").and_then(Value::as_u64).unwrap_or(0);
+                        let (level, detail) = if !valid || errors > 0 {
+                            (
+                                "fail",
+                                if zh {
+                                    format!("{errors} 个错误，{warnings} 个警告 — 运行 Terraform: Validate 查看详情")
+                                } else {
+                                    format!(
+                                        "{errors} error(s), {warnings} warning(s) — run Terraform: Validate for details"
+                                    )
+                                },
+                            )
+                        } else if warnings > 0 {
+                            (
+                                "warn",
+                                if zh {
+                                    format!("有效，但有 {warnings} 个警告")
+                                } else {
+                                    format!("valid, {warnings} warning(s)")
+                                },
+                            )
+                        } else {
+                            ("ok", t("configuration is valid", "配置有效"))
+                        };
+                        checks.push((level, t("Validation", "校验"), detail));
+                    }
+                    Err(_) => {
+                        let detail = out.stderr.trim();
+                        checks.push((
+                            "fail",
+                            t("Validation", "校验"),
+                            if detail.is_empty() {
+                                t("terraform validate did not return JSON", "terraform validate 未返回 JSON")
+                            } else {
+                                truncate(detail, 300)
+                            },
+                        ));
+                    }
+                },
+                Err(error) => {
+                    checks.push(("fail", t("Validation", "校验"), describe(&error)));
+                }
+            }
+        } else {
+            checks.push((
+                "info",
+                t("Validation", "校验"),
+                t(
+                    "skipped: initialize the module and enable process:terraform",
+                    "跳过：请初始化模块并授权 process:terraform",
+                ),
+            ));
+        }
+
+        let fails = checks.iter().filter(|(level, _, _)| *level == "fail").count();
+        let warns = checks.iter().filter(|(level, _, _)| *level == "warn").count();
+        let badge = |level: &str| match level {
+            "ok" => "OK",
+            "warn" => "WARN",
+            "fail" => "FAIL",
+            _ => "INFO",
+        };
+        let mut report = String::new();
+        report.push_str(if zh { "# Terraform 模块健康检查\n\n" } else { "# Terraform module health\n\n" });
+        report.push_str(&format!(
+            "- {}: `{}`\n- {}: `{}`\n\n",
+            t("Module", "模块"),
+            module,
+            t("Workspace", "Workspace"),
+            state.workspace
+        ));
+        report.push_str(if zh {
+            "| 检查项 | 结果 | 详情 |\n| --- | --- | --- |\n"
+        } else {
+            "| Check | Result | Detail |\n| --- | --- | --- |\n"
+        });
+        for (level, label, detail) in &checks {
+            report.push_str(&format!("| {label} | {} | {} |\n", badge(level), detail.replace('|', "\\|")));
+        }
+        let title = format!("Terraform health · {module}");
+        host::open_content_tab(&ContentTab {
+            key: "terraform-health".into(),
+            title,
+            file_name: Some("terraform-health.md".into()),
+            language: Some("markdown".into()),
+            content: report,
+            read_only: true,
+            actions: Vec::new(),
+        })?;
+        let summary = if fails > 0 {
+            (NotificationLevel::Error, format!("{fails} check(s) failed, {warns} warning(s) — see the health tab"))
+        } else if warns > 0 {
+            (NotificationLevel::Warning, format!("{warns} warning(s) — see the health tab"))
+        } else {
+            (NotificationLevel::Info, "All health checks passed.".to_owned())
+        };
+        host::notify(summary.0, "Terraform health", &summary.1);
+        Ok(Some(summary.1))
     }
 
     pub(crate) fn run_fmt(
@@ -316,5 +514,122 @@ impl TerraformTools {
         let body = format!("Created and switched to workspace {name}.");
         host::notify(NotificationLevel::Info, "Terraform workspace", &body);
         Ok(Some(body))
+    }
+}
+
+/// Multi-line confirmation text for Terraform: Apply, including the target,
+/// workspace, plan freshness and a summary of the saved plan when available.
+pub(crate) fn apply_prompt(
+    module_rel: &str,
+    saved: bool,
+    model: Option<&crate::plan::GraphModel>,
+    state: &crate::status::ModuleState,
+    zh: bool,
+) -> String {
+    let target = if module_rel.is_empty() { if zh { "项目根目录" } else { "project root" } } else { module_rel };
+    let mut lines = Vec::new();
+    if zh {
+        lines.push(if saved {
+            "应用已保存的计划？".to_owned()
+        } else {
+            "直接运行 terraform apply？".to_owned()
+        });
+        lines.push(String::new());
+        lines.push(format!("目标模块: {target}"));
+        lines.push(format!("Workspace: {}", state.workspace));
+        if saved {
+            let freshness = if state.plan_stale { "已过期（生成计划后有文件变更）" } else { "最新" };
+            lines.push(format!("计划状态: {freshness}"));
+        } else {
+            lines.push("未找到已保存的计划，将重新计算变更。建议先执行 Plan & Visualize。".to_owned());
+        }
+        if let Some(model) = model {
+            let summary = &model.summary;
+            lines.push(format!(
+                "变更: 新增 {} / 更新 {} / 替换 {} / 删除 {}",
+                summary.create, summary.update, summary.replace, summary.delete
+            ));
+            let list = |action: &str| -> Vec<String> {
+                model.nodes.iter().filter(|node| node.action == action).map(|node| node.address.clone()).collect()
+            };
+            let deletes = list("delete");
+            let replaces = list("replace");
+            if !deletes.is_empty() {
+                lines.push(format!("将删除 ({}): {}", deletes.len(), compact_list(&deletes, 5)));
+            }
+            if !replaces.is_empty() {
+                lines.push(format!("将替换 ({}): {}", replaces.len(), compact_list(&replaces, 5)));
+            }
+        }
+    } else {
+        lines.push(if saved {
+            "Apply the saved plan?".to_owned()
+        } else {
+            "Run terraform apply without a saved plan?".to_owned()
+        });
+        lines.push(String::new());
+        lines.push(format!("Target module: {target}"));
+        lines.push(format!("Workspace: {}", state.workspace));
+        if saved {
+            let freshness = if state.plan_stale { "stale (files changed after the plan)" } else { "up to date" };
+            lines.push(format!("Plan: {freshness}"));
+        } else {
+            lines.push("No saved plan found; changes will be recomputed. Run Plan & Visualize first.".to_owned());
+        }
+        if let Some(model) = model {
+            let summary = &model.summary;
+            lines.push(format!(
+                "Changes: +{} / ~{} / replace {} / -{}",
+                summary.create, summary.update, summary.replace, summary.delete
+            ));
+            let list = |action: &str| -> Vec<String> {
+                model.nodes.iter().filter(|node| node.action == action).map(|node| node.address.clone()).collect()
+            };
+            let deletes = list("delete");
+            let replaces = list("replace");
+            if !deletes.is_empty() {
+                lines.push(format!("Destroy ({}): {}", deletes.len(), compact_list(&deletes, 5)));
+            }
+            if !replaces.is_empty() {
+                lines.push(format!("Replace ({}): {}", replaces.len(), compact_list(&replaces, 5)));
+            }
+        }
+    }
+    lines.join("\n")
+}
+
+fn compact_list(items: &[String], max: usize) -> String {
+    let mut out = items.iter().take(max).cloned().collect::<Vec<_>>().join(", ");
+    if items.len() > max {
+        out.push_str(&format!(" … +{}", items.len() - max));
+    }
+    out
+}
+
+/// Confirmation text for Terraform: Destroy.
+pub(crate) fn destroy_prompt(module_rel: &str, workspace: &str, token: &str, zh: bool) -> String {
+    let target = if module_rel.is_empty() { if zh { "项目根目录" } else { "project root" } } else { module_rel };
+    if zh {
+        format!(
+            "确定要销毁该模块管理的全部资源吗？此操作不可恢复。\n\n目标模块: {target}\nWorkspace: {workspace}\n\n确认时请输入 `{token}`。"
+        )
+    } else {
+        format!(
+            "Destroy all resources managed by this module? This cannot be undone.\n\nTarget module: {target}\nWorkspace: {workspace}\n\nType `{token}` when asked to confirm."
+        )
+    }
+}
+
+/// Token the user must type to confirm a destroy for this module.
+pub(crate) fn destroy_token(project: &Project, module_rel: &str) -> String {
+    if module_rel.is_empty() {
+        let root = project.root().unwrap_or_default();
+        std::path::Path::new(root.trim_end_matches(['/', '\\']))
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| "root".to_owned())
+    } else {
+        module_rel.rsplit('/').next().unwrap_or(module_rel).to_owned()
     }
 }
