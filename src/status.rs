@@ -12,6 +12,7 @@ pub(crate) struct ModuleState {
     pub workspace: String,
     pub initialized: bool,
     pub has_plan: bool,
+    pub plan_modified: Option<u64>,
     pub plan_stale: bool,
 }
 
@@ -29,7 +30,7 @@ pub(crate) fn module_state(project: &Project, module_rel: &str) -> ModuleState {
     let plan_modified = has_plan.then(|| project.stat(&plan_rel).ok().and_then(|stat| stat.modified)).flatten();
     let source_modified = plan_modified.map(|_| source_times(project, module_rel));
     let plan_stale = plan_is_stale(plan_modified, source_modified.unwrap_or_default());
-    ModuleState { module_rel: module_rel.to_owned(), workspace, initialized, has_plan, plan_stale }
+    ModuleState { module_rel: module_rel.to_owned(), workspace, initialized, has_plan, plan_modified, plan_stale }
 }
 
 fn source_times(project: &Project, module_rel: &str) -> Vec<Option<u64>> {
@@ -161,6 +162,8 @@ fn menu(active: Option<&str>, zh: bool) -> Vec<StatusMenuEntry> {
         StatusMenuEntry::action(label("Validate", "校验"), "validate").with_description(target),
         StatusMenuEntry::action(label("Check Module Health", "检查模块健康"), "health").with_description(target),
         StatusMenuEntry::action(label("Plan & Visualize", "生成计划并可视化"), "plan-visualize")
+            .with_description(target),
+        StatusMenuEntry::action(label("Show Plan Impact Report", "查看计划影响报告"), "plan-report")
             .with_description(target),
         StatusMenuEntry::action(label("Show Architecture", "查看架构图"), "visualize"),
         StatusMenuEntry::Separator,

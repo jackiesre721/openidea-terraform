@@ -11,7 +11,7 @@ use crate::{
     TERM_PLAN, TERM_REFRESH, TerraformTools, explore, plan,
 };
 use openidea_plugin::host::{self, Command, ProcessOptions};
-use openidea_plugin::{Error, Invocation, LogLevel, NotificationLevel, Project, TerminalExited};
+use openidea_plugin::{Error, Invocation, LogLevel, NotificationAction, NotificationLevel, Project, TerminalExited};
 use serde_json::{Value, json};
 
 impl TerraformTools {
@@ -258,6 +258,22 @@ impl TerraformTools {
                 Ok(model) => {
                     self.send_model(&model);
                     self.post_status("ready", None);
+                    let zh = host::locale().to_lowercase().starts_with("zh");
+                    let summary = &model.summary;
+                    let body = if zh {
+                        format!(
+                            "新增 {} / 更新 {} / 替换 {} / 删除 {}。",
+                            summary.create, summary.update, summary.replace, summary.delete
+                        )
+                    } else {
+                        format!(
+                            "{} to create / {} to update / {} to replace / {} to destroy.",
+                            summary.create, summary.update, summary.replace, summary.delete
+                        )
+                    };
+                    let label = if zh { "查看计划影响报告" } else { "Show plan impact report" };
+                    let actions = [NotificationAction::new(label, "plan-report")];
+                    let _ = host::notify_with_actions(NotificationLevel::Info, "Terraform plan", &body, &actions);
                 }
                 Err(error) => {
                     host::log(LogLevel::Warn, &format!("terraform plan parse failed: {error}"));

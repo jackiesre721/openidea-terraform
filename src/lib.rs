@@ -14,6 +14,7 @@ mod explore;
 mod explorer_view;
 mod navigation;
 mod plan;
+mod report;
 mod status;
 #[cfg(test)]
 mod tests;
@@ -27,7 +28,7 @@ use openidea_plugin::language_features::{DocumentLink, LanguageFeatures};
 use openidea_plugin::providers::{CompletionItem, Providers};
 use openidea_plugin::views::{View, ViewEvent, Views};
 use openidea_plugin::{
-    Context, Error, Event, EventKind, Invocation, LogLevel, PickItem, Plugin, Position, register_plugin,
+    ContentTab, Context, Error, Event, EventKind, Invocation, LogLevel, PickItem, Plugin, Position, register_plugin,
 };
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -135,6 +136,29 @@ impl Plugin for TerraformTools {
             "plan-visualize" => {
                 let (project, module_rel) = target(ctx)?;
                 self.start_plan(&project, &module_rel, true)?;
+                Ok(None)
+            }
+            "plan-report" => {
+                let (project, module_rel) = target(ctx)?;
+                let model = self.load_plan(&project, &module_rel).map_err(Error::Failed)?;
+                let state = status::module_state(&project, &module_rel);
+                let zh = host::locale().to_lowercase().starts_with("zh");
+                let root = project.root().unwrap_or_default();
+                let project_name = std::path::Path::new(root.trim_end_matches(['/', '\\']))
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or("root");
+                let content = report::impact_report(&model, &module_rel, project_name, &state, zh);
+                let module = if module_rel.is_empty() { project_name } else { module_rel.as_str() };
+                host::open_content_tab(&ContentTab {
+                    key: "terraform-plan-report".into(),
+                    title: format!("Terraform plan impact · {module}"),
+                    file_name: Some("terraform-plan-impact.md".into()),
+                    language: Some("markdown".into()),
+                    content,
+                    read_only: true,
+                    actions: Vec::new(),
+                })?;
                 Ok(None)
             }
             "visualize" => {

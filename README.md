@@ -88,6 +88,7 @@
 | Terraform: Plan | 在当前模块目录运行 `terraform plan -out=.openidea.tfplan`，成功后后台刷新架构图 |
 | Terraform: Plan & Visualize | 同上，并自动打开 **Terraform Architecture** 视图 |
 | Terraform: Show Architecture | 打开架构图视图（有缓存或已存在的 `.openidea.tfplan` 时自动加载） |
+| Terraform: Show Plan Impact Report | 根据已保存计划生成只读 Markdown 影响报告：模块/Workspace/计划新鲜度、操作数量摘要、删除与替换资源清单、按模块与 Provider 统计、变更属性明细（敏感值沿用脱敏结果） |
 | Terraform: Apply | 确认后应用当前模块：有已保存计划则 `terraform apply .openidea.tfplan`，否则运行 `terraform apply`。确认框会显示目标模块、Workspace、计划是否过期以及计划摘要（新增/更新/替换/删除数量，以及将删除或替换的资源列表）；若计划已过期，会优先提示重新生成计划 |
 | Terraform: Destroy | 确认框显示目标模块与 Workspace，并要求输入模块目录名（根目录为项目目录名）后才会在终端运行 `terraform destroy` |
 | Terraform: Refresh State | 在终端运行 `terraform refresh` |

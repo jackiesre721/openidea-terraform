@@ -459,6 +459,7 @@ fn apply_prompt_names_target_workspace_and_plan_state() {
         workspace: "staging".into(),
         initialized: true,
         has_plan: true,
+        plan_modified: None,
         plan_stale: true,
     };
     let prompt = commands::apply_prompt("environments/dev", true, None, &state, false);
@@ -569,4 +570,44 @@ fn plan_gitignore_covers_root_and_module_patterns() {
     host.add_file(".gitignore", "# comment\n!keep\n.openidea.tfplan\n");
     let project = host.invocation().project().unwrap();
     assert!(plan_is_gitignored(&project, ""));
+}
+
+#[test]
+fn plan_impact_report_lists_summary_destructive_changes_and_details() {
+    let value: Value = serde_json::from_str(&plan_json()).unwrap();
+    let model = plan::build(&value, &plan::SourceIndex::default(), "environments/dev/.openidea.tfplan", 1_700_000_000);
+    let state = status::ModuleState {
+        module_rel: "environments/dev".into(),
+        workspace: "staging".into(),
+        initialized: true,
+        has_plan: true,
+        plan_modified: None,
+        plan_stale: true,
+    };
+    let zh = report::impact_report(&model, "environments/dev", "infra", &state, true);
+    assert!(zh.contains("environments/dev"), "{zh}");
+    assert!(zh.contains("staging"), "{zh}");
+    assert!(zh.contains("terraform_data.network"), "{zh}");
+    assert!(zh.contains("计划影响报告"), "{zh}");
+    assert!(zh.contains("已过期"), "{zh}");
+
+    let en = report::impact_report(&model, "environments/dev", "infra", &state, false);
+    assert!(en.contains("Terraform plan impact report"), "{en}");
+    assert!(en.contains("Workspace") && en.contains("stale"), "{en}");
+    assert!(en.contains("terraform_data.network"), "{en}");
+}
+
+#[test]
+fn plan_report_command_reads_the_saved_plan() {
+    let host = host_with_project();
+    host.add_file("/project/main.tf", "resource \"terraform_data\" \"network\" {}\n");
+    host.add_file(".openidea.tfplan", "binary");
+    open_root_editor(&host);
+    host.on_process("terraform", |args, _| {
+        assert_eq!(args, ["show", "-json", ".openidea.tfplan"]);
+        Ok(openidea_plugin::ProcessOutput { status: Some(0), stdout: plan_json(), stderr: String::new() })
+    });
+    let mut plugin = TerraformTools::default();
+    plugin.run_command("plan-report", &host.invocation(), None).unwrap();
+    assert_eq!(host.process_runs().len(), 1);
 }

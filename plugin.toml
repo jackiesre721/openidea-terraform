@@ -53,6 +53,11 @@ category = "Terraform"
 icon = "run"
 
 [[contributes.commands]]
+id = "plan-report"
+title = "Terraform: Show Plan Impact Report"
+category = "Terraform"
+
+[[contributes.commands]]
 id = "visualize"
 title = "Terraform: Show Architecture"
 category = "Terraform"
@@ -132,6 +137,10 @@ command = "visualize"
 [[contributes.menus]]
 menu = "tools"
 command = "plan-visualize"
+
+[[contributes.menus]]
+menu = "tools"
+command = "plan-report"
 
 [[contributes.menus]]
 menu = "tools"
