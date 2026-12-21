@@ -3,8 +3,9 @@
 
 use crate::status;
 use crate::util::{
-    active_module_dir, cache_path, describe, is_project_relative, now_secs, plan_file_exists, plan_file_path,
-    project_tf_files, storage_get, terminal_key, terraform_args, terraform_command, tf_error, truncate,
+    active_module_dir, cache_path, describe, is_project_relative, notify, notify_with_actions, now_secs,
+    plan_file_exists, plan_file_path, project_tf_files, storage_get, terminal_key, terraform_args, terraform_command,
+    tf_error, truncate,
 };
 use crate::{
     ARCH_VIEW, PLAN_FILE, STORE_PLAN_MODULE, STORE_PLANNING, STORE_REVEAL, TERM_APPLY, TERM_DESTROY, TERM_INIT,
@@ -107,7 +108,7 @@ impl TerraformTools {
                     plan_file_path(module_rel)
                 )
             };
-            host::notify(NotificationLevel::Warning, "Terraform plan file not ignored", &body);
+            notify(NotificationLevel::Warning, "Terraform plan file not ignored", &body);
         }
         host::storage::set(STORE_PLANNING, &root)?;
         host::storage::set(STORE_PLAN_MODULE, module_rel)?;
@@ -221,21 +222,17 @@ impl TerraformTools {
             }
             let key = exited.key.as_str();
             if key == TERM_APPLY || key.starts_with(&format!("{TERM_APPLY}-")) {
-                host::notify(
+                notify(
                     NotificationLevel::Info,
                     "Terraform apply finished",
                     "Run Terraform: Plan & Visualize to refresh the architecture.",
                 );
             } else if key == TERM_DESTROY || key.starts_with(&format!("{TERM_DESTROY}-")) {
-                host::notify(NotificationLevel::Info, "Terraform destroy finished", "Resources were destroyed.");
+                notify(NotificationLevel::Info, "Terraform destroy finished", "Resources were destroyed.");
             } else if key == TERM_INIT || key.starts_with(&format!("{TERM_INIT}-")) {
-                host::notify(
-                    NotificationLevel::Info,
-                    "Terraform init finished",
-                    "The working directory is initialized.",
-                );
+                notify(NotificationLevel::Info, "Terraform init finished", "The working directory is initialized.");
             } else if key == TERM_REFRESH || key.starts_with(&format!("{TERM_REFRESH}-")) {
-                host::notify(NotificationLevel::Info, "Terraform refresh finished", "State was refreshed.");
+                notify(NotificationLevel::Info, "Terraform refresh finished", "State was refreshed.");
             }
             return;
         }
@@ -273,13 +270,13 @@ impl TerraformTools {
                     };
                     let label = if zh { "查看计划影响报告" } else { "Show plan impact report" };
                     let actions = [NotificationAction::new(label, "plan-report")];
-                    let _ = host::notify_with_actions(NotificationLevel::Info, "Terraform plan", &body, &actions);
+                    let _ = notify_with_actions(NotificationLevel::Info, "Terraform plan", &body, &actions);
                 }
                 Err(error) => {
                     host::log(LogLevel::Warn, &format!("terraform plan parse failed: {error}"));
                     self.post_status("error", Some(&error));
                     if reveal {
-                        host::notify(NotificationLevel::Warning, "Terraform", &error);
+                        notify(NotificationLevel::Warning, "Terraform", &error);
                     }
                 }
             }

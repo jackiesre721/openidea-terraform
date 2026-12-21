@@ -47,7 +47,7 @@
 
 | 能力 | 来源 | 说明 |
 | ---- | ---- | ---- |
-| 语法高亮、注释、缩进、文件图标 | OpenIDEA 内置 | tree-sitter HCL，覆盖 `.tf/.tofu/.tfvars/.hcl` |
+| 语法高亮、注释、缩进、文件图标 | OpenIDEA 内置 + 本插件 | tree-sitter HCL，覆盖 `.tf/.tofu/.tfvars/.hcl`；插件通过 `fileIcons` 为 `.tf/.tofu/.tfvars/.tfstate/.tfplan/.terraform.lock.hcl` 及 Stack/Deploy/Mock/Search/Policy 文件提供始终生效的 Terraform 图标，并附带可选的 Terraform 文件图标主题（含 Redis/MySQL/PostgreSQL/Kafka 等品牌图标） |
 | 自动补全 / IntelliSense（块、资源属性、变量、模块输出） | `terraform-ls` + 本插件 | provider 属性与文档需要先在模块目录运行 `Terraform: Init` 下载 provider schema；`required_providers` 里的 provider 条目、`source` 地址、`source`/`version`/`configuration_aliases` 由插件补齐 |
 | 实时语法/语义诊断 | `terraform-ls` | 打开/编辑时即时校验 |
 | 跳转定义、引用、重命名、文档符号 | `terraform-ls` | 变量、局部值、资源、模块输入输出 |
@@ -55,7 +55,7 @@
 | 代码片段 | 本插件 | resource、variable、module、dynamic、lifecycle、for、provider、terraform、moved、import、removed、validation、provisioner、count、for_each、depends_on、tags、check 等 22 个 |
 | 格式化 | `terraform-ls` / `Terraform: Format Files` | 编辑器格式化或 `terraform fmt` 命令 |
 | CLI 校验诊断 | `Terraform: Validate` | `terraform validate -json` 结果发布到 Problems |
-| Module / Provider Explorer | 本插件 | 左侧工具窗列出模块来源与提供商文档链接 |
+| Module / Provider Explorer | 本插件 | 左侧工具窗按目录展示环境/模块地图（Workspace、初始化状态、计划状态、资源数量、模块调用）与提供商文档链接 |
 | HCP Terraform / MCP Server | 未实现 | 当前专注本地开发体验；HCP 需要额外网络/密钥权限，MCP 可先用外部配置接入 `hashicorp/terraform-mcp-server` |
 
 > 重要：OpenIDEA 不自带 `terraform-ls` 二进制。需要安装 `terraform-ls`（推荐 0.39+，可用 `./resources/scripts/install-terraform-ls.sh` 安装到 OpenIDEA 的托管工具目录 `.../ai.l0ng.openidea/tools/terraform-ls/bin` 与 `~/.local/bin`）。安装后若状态栏语言服务器曾显示缺失，执行一次 **Restart Language Servers** 或重新打开项目即可。
@@ -220,6 +220,7 @@ Settings › Plugins › Terraform Tools：
 - **Offline language docs in hover**（`hover.offlineDocs`，默认关）：`terraform-ls` 已提供块/函数/元参数/类型/资源的悬停文档，默认不再重复追加；当语言服务器不可用时可打开，由插件离线文档兜底。
 - **Complete provider requirements**（`completion.providerRequirements`，默认开）：`required_providers` 与 `provider` 标签内的补全。
 - **Explorer file scan limit**（`explorer.maxFiles`，默认 400，20–5000）：Explorer 扫描 `/ 源码定位的 `.tf/.tofu` 文件上限。
+- **Quiet notifications**（`notifications.quiet`，默认关）：关闭信息类通知（首次提示、计划/应用/校验/健康检查/格式化/工作区切换完成通知）；警告和错误仍会显示。
 
 `terraform-ls` 本身的配置（`enableEnhancedValidation`、`validateOnSave`、`prefillRequiredFields`、索引忽略目录、`rootModules` 等）由 IDE 的语言服务器设置控制；插件不重复配置。
 

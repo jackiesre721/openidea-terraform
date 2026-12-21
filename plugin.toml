@@ -234,3 +234,54 @@ path = "resources/snippets/terraform.json"
 id = "terraform"
 label = "Terraform File Icons"
 path = "resources/icons/terraform-theme.json"
+
+# Always-on icons for Terraform file types, regardless of the selected icon theme.
+[[contributes.fileIcons]]
+id = "terraform-source"
+patterns = ["*.tf", "*.tofu"]
+icon = "resources/icons/theme/tf-resource.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-vars"
+patterns = ["*.tfvars", "*.tfvars.json"]
+icon = "resources/icons/theme/tf-vars.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-state"
+patterns = ["*.tfstate", "*.tfstate.backup", "*.tfplan"]
+icon = "resources/icons/theme/tf-state.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-lock"
+patterns = [".terraform.lock.hcl"]
+icon = "resources/icons/theme/tf-lock.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-stack"
+patterns = ["*.tfcomponent.hcl", "*.tfstack.hcl"]
+icon = "resources/icons/theme/tf-stack.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-deploy"
+patterns = ["*.tfdeploy.hcl"]
+icon = "resources/icons/theme/tf-deploy.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-mock"
+patterns = ["*.tfmock.hcl", "*.tftest.hcl"]
+icon = "resources/icons/theme/tf-mock.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-search"
+patterns = ["*.tfquery.hcl"]
+icon = "resources/icons/theme/tf-search.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-policy"
+patterns = ["*.policy.hcl", "*.policytest.hcl"]
+icon = "resources/icons/theme/tf-policy.svg"
+
+[[contributes.fileIcons]]
+id = "terraform-version"
+patterns = [".terraform-version"]
+icon = "resources/icons/theme/tf-versions.svg"

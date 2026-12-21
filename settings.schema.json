@@ -17,6 +17,12 @@
       "title": "Explorer file scan limit",
       "description": "Maximum number of .tf/.tofu files scanned for Terraform Explorer and source locations (20–5000).",
       "default": 400
+    },
+    "notifications.quiet": {
+      "type": "boolean",
+      "title": "Quiet notifications",
+      "description": "Suppress informational notifications (first-run hint and plan/apply/validate/health/format/workspace completion). Warnings and errors still appear.",
+      "default": false
     }
   }
 }

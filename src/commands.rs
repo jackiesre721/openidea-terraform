@@ -2,8 +2,8 @@
 //! first-run hint and bug report generation.
 
 use crate::util::{
-    describe, first_line, host_env_detail, now_secs, percent_encode, storage_get, terraform_args, terraform_command,
-    tf_error, truncate,
+    describe, first_line, host_env_detail, notify, notify_with_actions, now_secs, percent_encode, storage_get,
+    terraform_args, terraform_command, tf_error, truncate,
 };
 use crate::{STORE_HINT_SHOWN, STORE_VALIDATE_FILES, TerraformTools};
 use openidea_plugin::host::{self, ProcessOptions};
@@ -110,7 +110,7 @@ impl TerraformTools {
         } else {
             (NotificationLevel::Info, "Configuration is valid.".to_owned())
         };
-        host::notify(level, "Terraform validate", &body);
+        notify(level, "Terraform validate", &body);
         Ok(Some(body))
     }
 
@@ -321,7 +321,7 @@ impl TerraformTools {
         } else {
             (NotificationLevel::Info, "All health checks passed.".to_owned())
         };
-        host::notify(summary.0, "Terraform health", &summary.1);
+        notify(summary.0, "Terraform health", &summary.1);
         Ok(Some(summary.1))
     }
 
@@ -362,7 +362,7 @@ impl TerraformTools {
         } else {
             format!("Formatted: {}", truncate(&changed.replace('\n', ", "), 600))
         };
-        host::notify(NotificationLevel::Info, "Terraform fmt", &body);
+        notify(NotificationLevel::Info, "Terraform fmt", &body);
         Ok(Some(body))
     }
 
@@ -379,7 +379,7 @@ impl TerraformTools {
         }
         let text = out.stdout.trim();
         if text.is_empty() {
-            host::notify(NotificationLevel::Info, "Terraform output", "No outputs are defined.");
+            notify(NotificationLevel::Info, "Terraform output", "No outputs are defined.");
             return Ok(None);
         }
         let (content, hidden) = redact_outputs(text);
@@ -398,7 +398,7 @@ impl TerraformTools {
             } else {
                 format!("{hidden} sensitive output value(s) hidden.")
             };
-            host::notify(NotificationLevel::Info, "Terraform output", &body);
+            notify(NotificationLevel::Info, "Terraform output", &body);
         }
         Ok(None)
     }
@@ -429,7 +429,7 @@ impl TerraformTools {
             items.push(if current { item.description("current") } else { item });
         }
         if items.is_empty() {
-            host::notify(NotificationLevel::Info, "Terraform workspace", "No workspaces found.");
+            notify(NotificationLevel::Info, "Terraform workspace", "No workspaces found.");
             return Ok(None);
         }
         let Some(chosen) = host::pick("Select Terraform workspace", &items)? else {
@@ -439,11 +439,11 @@ impl TerraformTools {
         let out = project.run_process("terraform", &select_args, None).map_err(tf_error)?;
         if out.status != Some(0) {
             let err = out.stderr.trim();
-            host::notify(NotificationLevel::Error, "Terraform workspace", &truncate(err, 400));
+            notify(NotificationLevel::Error, "Terraform workspace", &truncate(err, 400));
             return Err(Error::Failed(format!("terraform workspace select failed: {}", truncate(err, 400))));
         }
         let body = format!("Switched to workspace {chosen}.");
-        host::notify(NotificationLevel::Info, "Terraform workspace", &body);
+        notify(NotificationLevel::Info, "Terraform workspace", &body);
         Ok(Some(body))
     }
 
@@ -473,7 +473,7 @@ impl TerraformTools {
         };
         let actions =
             [NotificationAction::new(plan_label, "plan-visualize"), NotificationAction::new(view_label, "visualize")];
-        if host::notify_with_actions(NotificationLevel::Info, title, body, &actions).is_ok() {
+        if notify_with_actions(NotificationLevel::Info, title, body, &actions).is_ok() {
             let _ = host::storage::set(STORE_HINT_SHOWN, &now.to_string());
         }
     }
@@ -526,11 +526,11 @@ impl TerraformTools {
         let out = project.run_process("terraform", &args, None).map_err(tf_error)?;
         if out.status != Some(0) {
             let err = out.stderr.trim();
-            host::notify(NotificationLevel::Error, "Terraform workspace", &truncate(err, 400));
+            notify(NotificationLevel::Error, "Terraform workspace", &truncate(err, 400));
             return Err(Error::Failed(format!("terraform workspace new failed: {}", truncate(err, 400))));
         }
         let body = format!("Created and switched to workspace {name}.");
-        host::notify(NotificationLevel::Info, "Terraform workspace", &body);
+        notify(NotificationLevel::Info, "Terraform workspace", &body);
         Ok(Some(body))
     }
 }

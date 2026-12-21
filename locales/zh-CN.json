@@ -61,5 +61,12 @@
   "The for_each meta-argument": "for_each 元参数",
   "The depends_on meta-argument": "depends_on 元参数",
   "A tags map": "tags 映射",
-  "A continuous validation check block": "持续校验 check 块"
+  "A continuous validation check block": "持续校验 check 块",
+  "Terraform development in OpenIDEA: terraform-ls integration, snippets, provider requirement completion, workflow commands, module/provider explorer, and an interactive plan architecture graph.": "OpenIDEA 中的 Terraform 开发：集成 terraform-ls、代码片段、provider 依赖补全、工作流命令、模块/提供商资源管理器与可交互的计划架构图。",
+  "Terraform: Check Module Health": "Terraform: 检查模块健康",
+  "Terraform: Show Plan Impact Report": "Terraform: 查看计划影响报告",
+  "Terraform File Icons": "Terraform 文件图标",
+  "Modules & environments": "模块与环境",
+  "Quiet notifications": "静音通知",
+  "Suppress informational notifications (first-run hint and plan/apply/validate/health/format/workspace completion). Warnings and errors still appear.": "关闭信息类通知（首次提示以及 plan/apply/validate/health/format/workspace 完成通知）。警告和错误仍会显示。"
 }

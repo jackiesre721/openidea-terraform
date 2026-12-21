@@ -637,3 +637,14 @@ fn explorer_maps_environments_with_workspace_and_plan_state() {
     let child = items.iter().find(|item| item.key == "m:0:0").expect("module call");
     assert_eq!(child.parent.as_deref(), Some("dir:0"));
 }
+
+#[test]
+fn quiet_setting_suppresses_info_notifications_but_not_warnings() {
+    let host = host_with_project();
+    host.set_setting("notifications.quiet", "true");
+    let mut plugin = TerraformTools::default();
+    plugin.activate(&host.context("jackiesre721.terraform")).unwrap();
+    assert!(host.notifications_with_actions().is_empty());
+    crate::util::notify(openidea_plugin::NotificationLevel::Warning, "Terraform", "still visible");
+    assert_eq!(host.notifications().len(), 1);
+}

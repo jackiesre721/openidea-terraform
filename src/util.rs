@@ -3,13 +3,38 @@
 
 use crate::PLAN_FILE;
 use openidea_plugin::host::{self, Command};
-use openidea_plugin::{Error, Invocation, Project};
+use openidea_plugin::{Error, Invocation, NotificationAction, NotificationLevel, Project};
 use std::collections::HashSet;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub(crate) fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+}
+
+pub(crate) fn quiet_notifications() -> bool {
+    host::setting_bool("notifications.quiet").unwrap_or(false)
+}
+
+/// Shows a notification unless it is informational and the user enabled
+/// `notifications.quiet`. Warnings and errors are never muted.
+pub(crate) fn notify(level: NotificationLevel, title: &str, body: &str) {
+    if level == NotificationLevel::Info && quiet_notifications() {
+        return;
+    }
+    host::notify(level, title, body);
+}
+
+pub(crate) fn notify_with_actions(
+    level: NotificationLevel,
+    title: &str,
+    body: &str,
+    actions: &[NotificationAction],
+) -> Result<(), Error> {
+    if level == NotificationLevel::Info && quiet_notifications() {
+        return Ok(());
+    }
+    host::notify_with_actions(level, title, body, actions)
 }
 
 pub(crate) fn storage_get(key: &str) -> Option<String> {
