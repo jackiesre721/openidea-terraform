@@ -536,3 +536,37 @@ fn health_skips_validate_when_module_is_not_initialized() {
     plugin.run_command("health", &host.invocation(), None).unwrap();
     assert_eq!(host.process_runs().len(), 1);
 }
+
+#[test]
+fn outputs_redacts_sensitive_values() {
+    let (content, hidden) = commands::redact_outputs(
+        r#"{"password":{"sensitive":true,"type":"string","value":"s3cr3t"},"region":{"sensitive":false,"type":"string","value":"us-east-1"}}"#,
+    );
+    assert_eq!(hidden, 1);
+    assert!(!content.contains("s3cr3t"), "{content}");
+    assert!(content.contains("(sensitive value hidden)"), "{content}");
+    assert!(content.contains("us-east-1"), "{content}");
+    assert_eq!(commands::redact_outputs("not json").1, 0);
+}
+
+#[test]
+fn plan_gitignore_covers_root_and_module_patterns() {
+    let host = host_with_project();
+    let project = host.invocation().project().unwrap();
+    assert!(!plan_is_gitignored(&project, ""));
+
+    host.add_file(".gitignore", "*.tfplan\n");
+    assert!(plan_is_gitignored(&project, ""));
+    assert!(plan_is_gitignored(&project, "environments/dev"));
+
+    let host = host_with_project();
+    host.add_file("environments/dev/.gitignore", ".openidea.tfplan\n");
+    let project = host.invocation().project().unwrap();
+    assert!(plan_is_gitignored(&project, "environments/dev"));
+    assert!(!plan_is_gitignored(&project, "environments/prod"));
+
+    let host = host_with_project();
+    host.add_file(".gitignore", "# comment\n!keep\n.openidea.tfplan\n");
+    let project = host.invocation().project().unwrap();
+    assert!(plan_is_gitignored(&project, ""));
+}

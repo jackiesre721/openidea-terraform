@@ -178,6 +178,19 @@ impl TerraformTools {
             (true, false) => ("ok", t("up to date", "最新")),
         };
         checks.push((plan_check.0, t("Saved plan", "已保存计划"), plan_check.1));
+        let ignored = crate::util::plan_is_gitignored(project, module_rel);
+        checks.push((
+            if ignored { "ok" } else { "warn" },
+            t("Plan file gitignored", "计划文件已写入 .gitignore"),
+            if ignored {
+                t(".openidea.tfplan is ignored by git", ".openidea.tfplan 已被 git 忽略")
+            } else {
+                t(
+                    "add .openidea.tfplan to .gitignore; saved plans can contain sensitive values",
+                    "请将 .openidea.tfplan 加入 .gitignore；计划文件可能包含敏感信息",
+                )
+            },
+        ));
 
         // Backend from the init metadata.
         let backend = project
@@ -369,10 +382,7 @@ impl TerraformTools {
             host::notify(NotificationLevel::Info, "Terraform output", "No outputs are defined.");
             return Ok(None);
         }
-        let content = match serde_json::from_str::<Value>(text) {
-            Ok(value) => serde_json::to_string_pretty(&value).unwrap_or_else(|_| text.to_owned()),
-            Err(_) => text.to_owned(),
-        };
+        let (content, hidden) = redact_outputs(text);
         host::open_content_tab(&ContentTab {
             key: "terraform-output".into(),
             title: "terraform output".into(),
@@ -382,6 +392,14 @@ impl TerraformTools {
             read_only: true,
             actions: Vec::new(),
         })?;
+        if hidden > 0 {
+            let body = if host::locale().to_lowercase().starts_with("zh") {
+                format!("已隐藏 {hidden} 个敏感输出值。")
+            } else {
+                format!("{hidden} sensitive output value(s) hidden.")
+            };
+            host::notify(NotificationLevel::Info, "Terraform output", &body);
+        }
         Ok(None)
     }
 
@@ -596,6 +614,29 @@ pub(crate) fn apply_prompt(
         }
     }
     lines.join("\n")
+}
+
+/// Formats `terraform output -json` while replacing the value of every output
+/// marked `"sensitive": true`, so secrets never appear in the tab or logs.
+pub(crate) fn redact_outputs(text: &str) -> (String, usize) {
+    let Ok(mut value) = serde_json::from_str::<Value>(text) else {
+        return (text.to_owned(), 0);
+    };
+    let mut hidden = 0usize;
+    if let Some(outputs) = value.as_object_mut() {
+        for output in outputs.values_mut() {
+            let sensitive = output.get("sensitive").and_then(Value::as_bool).unwrap_or(false);
+            if sensitive
+                && let Some(entry) = output.as_object_mut()
+                && let Some(slot) = entry.get_mut("value")
+            {
+                *slot = Value::String("(sensitive value hidden)".into());
+                hidden += 1;
+            }
+        }
+    }
+    let content = serde_json::to_string_pretty(&value).unwrap_or_else(|_| text.to_owned());
+    (content, hidden)
 }
 
 fn compact_list(items: &[String], max: usize) -> String {

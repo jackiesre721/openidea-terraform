@@ -94,6 +94,21 @@ impl TerraformTools {
         let key = terminal_key(TERM_PLAN, module_rel);
         let title = status::terminal_title(project, module_rel, "Terraform: Plan");
         host::open_terminal_session(&key, &title, &Command::new("terraform").args(args)).map_err(tf_error)?;
+        if !crate::util::plan_is_gitignored(project, module_rel) {
+            let zh = host::locale().to_lowercase().starts_with("zh");
+            let body = if zh {
+                format!(
+                    "计划文件 {} 未被 git 忽略，且可能包含敏感值。请将它加入 .gitignore。",
+                    plan_file_path(module_rel)
+                )
+            } else {
+                format!(
+                    "The plan file {} is not ignored by git and can contain sensitive values. Add it to .gitignore.",
+                    plan_file_path(module_rel)
+                )
+            };
+            host::notify(NotificationLevel::Warning, "Terraform plan file not ignored", &body);
+        }
         host::storage::set(STORE_PLANNING, &root)?;
         host::storage::set(STORE_PLAN_MODULE, module_rel)?;
         if reveal {

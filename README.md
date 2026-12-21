@@ -91,7 +91,7 @@
 | Terraform: Apply | 确认后应用当前模块：有已保存计划则 `terraform apply .openidea.tfplan`，否则运行 `terraform apply`。确认框会显示目标模块、Workspace、计划是否过期以及计划摘要（新增/更新/替换/删除数量，以及将删除或替换的资源列表）；若计划已过期，会优先提示重新生成计划 |
 | Terraform: Destroy | 确认框显示目标模块与 Workspace，并要求输入模块目录名（根目录为项目目录名）后才会在终端运行 `terraform destroy` |
 | Terraform: Refresh State | 在终端运行 `terraform refresh` |
-| Terraform: Show Outputs | 运行 `terraform output -json`，在只读 JSON 标签页中打开 |
+| Terraform: Show Outputs | 运行 `terraform output -json`，在只读 JSON 标签页中打开；标记为 `sensitive` 的输出值会被替换为 `(sensitive value hidden)` 并提示隐藏数量 |
 | Terraform: Select Workspace | 列出工作区并选择，切换后提示结果 |
 | Terraform: New Workspace | 输入名称并运行 `terraform workspace new <name>` |
 | Terraform: Generate Bug Report | 输入问题描述并生成带环境信息的预填 GitHub issue 链接 |
@@ -226,6 +226,6 @@ Settings › Plugins › Terraform Tools：
 
 - `terraform plan` 要求先执行过 `terraform init`（否则终端会显示 Terraform 自己的报错，按提示先 Init 即可）。
 - 工作区/模块目录：Plan/Validate/Health/Apply/Destroy/Refresh/Output/Workspace 等命令按当前打开的 Terraform 文件所在模块目录执行；没有打开 Terraform 文件时会弹出模块选择器，不再静默使用项目根目录。
-- Plan 文件使用当前模块目录下的 `.openidea.tfplan`，不会自动修改项目的 `.gitignore`。
+- Plan 文件使用当前模块目录下的 `.openidea.tfplan`，不会自动修改项目的 `.gitignore`；生成计划时会检查根目录与模块目录的 `.gitignore`，未被忽略时弹出警告（健康检查也会列出该项）。
 - `terraform-ls` 的格式化、补全等仍由内置语言服务器提供；本插件不重复实现。
 - 暂不包含：HCP Terraform（Workspace / Run 视图与 token 登录）与 Terraform MCP Server 注册；MCP 可先在 Settings › Agents › MCP 中配置 `hashicorp/terraform-mcp-server`。
