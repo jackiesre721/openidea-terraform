@@ -587,6 +587,189 @@ fn finish_frame(frame: Frame, out: &mut ParsedFile) {
     }
 }
 
+/// A `module "name" { source = "..." }` call with byte ranges of the label
+/// and source string contents (without quotes).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModuleSource {
+    pub label: Option<(usize, usize)>,
+    pub source: (usize, usize),
+    pub value: String,
+}
+
+/// Finds module blocks and their `source` string attributes, keeping byte
+/// offsets so the editor can link them. Comments, heredocs and nested blocks
+/// are skipped; only direct attributes of a module block match.
+pub fn module_sources(text: &str) -> Vec<ModuleSource> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut out = Vec::new();
+    let mut i = 0usize;
+    let mut depth = 0i32;
+    // (brace depth of the module block, label span)
+    let mut modules: Vec<(i32, Option<(usize, usize)>)> = Vec::new();
+
+    while i < len {
+        let byte = bytes[i];
+        if byte == b'#' || (byte == b'/' && i + 1 < len && bytes[i + 1] == b'/') {
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if byte == b'/' && i + 1 < len && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(len);
+            continue;
+        }
+        if byte == b'"' {
+            i = scan_quoted(bytes, i).map_or(i + 1, |(_, _, after)| after);
+            continue;
+        }
+        if byte == b'<' && i + 1 < len && bytes[i + 1] == b'<' {
+            i = skip_module_heredoc(text, i).unwrap_or(i + 1);
+            continue;
+        }
+        if byte == b'{' {
+            depth += 1;
+            i += 1;
+            continue;
+        }
+        if byte == b'}' {
+            if modules.last().is_some_and(|(d, _)| *d == depth) {
+                modules.pop();
+            }
+            depth -= 1;
+            i += 1;
+            continue;
+        }
+        if byte.is_ascii_alphabetic() || byte == b'_' {
+            let start = i;
+            while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'-') {
+                i += 1;
+            }
+            let word = &text[start..i];
+            if word == "module" && modules.is_empty() {
+                let j = skip_ws_comments(bytes, i);
+                if j < len
+                    && bytes[j] == b'"'
+                    && let Some((ls, le, after)) = scan_quoted(bytes, j)
+                {
+                    let k = skip_ws_comments(bytes, after);
+                    if k < len && bytes[k] == b'{' {
+                        depth += 1;
+                        modules.push((depth, Some((ls, le))));
+                        i = k + 1;
+                    }
+                }
+            } else if word == "source"
+                && let Some((_, label)) = modules.last().copied()
+                && modules.last().is_some_and(|(d, _)| *d == depth)
+            {
+                let j = skip_ws_comments(bytes, i);
+                if j < len && bytes[j] == b'=' {
+                    let k = skip_ws_comments(bytes, j + 1);
+                    if k < len
+                        && bytes[k] == b'"'
+                        && let Some((cs, ce, after)) = scan_quoted(bytes, k)
+                    {
+                        out.push(ModuleSource { label, source: (cs, ce), value: text[cs..ce].to_owned() });
+                        i = after;
+                    }
+                }
+            }
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+fn skip_ws_comments(bytes: &[u8], mut i: usize) -> usize {
+    let len = bytes.len();
+    loop {
+        while i < len && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i < len && bytes[i] == b'#' {
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+            while i < len && bytes[i] != b'\n' {
+                i += 1;
+            }
+            continue;
+        }
+        if i + 1 < len && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            i += 2;
+            while i + 1 < len && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+                i += 1;
+            }
+            i = (i + 2).min(len);
+            continue;
+        }
+        return i;
+    }
+}
+
+/// Returns (content_start, content_end, after_closing_quote) for a quoted string.
+fn scan_quoted(bytes: &[u8], quote: usize) -> Option<(usize, usize, usize)> {
+    let mut i = quote + 1;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i = (i + 2).min(bytes.len()),
+            b'"' => return Some((quote + 1, i, i + 1)),
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+fn skip_module_heredoc(text: &str, start: usize) -> Option<usize> {
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut i = start + 2;
+    if i < len && bytes[i] == b'-' {
+        i += 1;
+    }
+    while i < len && (bytes[i] == b' ' || bytes[i] == b'\t') {
+        i += 1;
+    }
+    let marker_start = i;
+    while i < len && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+        i += 1;
+    }
+    if i == marker_start {
+        return None;
+    }
+    let marker = &text[marker_start..i];
+    while i < len && bytes[i] != b'\n' {
+        i += 1;
+    }
+    if i < len {
+        i += 1;
+    }
+    while i < len {
+        let line_start = i;
+        while i < len && bytes[i] != b'\n' {
+            i += 1;
+        }
+        let line = &text[line_start..i];
+        if i < len {
+            i += 1;
+        }
+        if line.trim() == marker {
+            return Some(i);
+        }
+    }
+    Some(len)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

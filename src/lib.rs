@@ -12,6 +12,7 @@ mod commands;
 mod docs;
 mod explore;
 mod explorer_view;
+mod navigation;
 mod plan;
 #[cfg(test)]
 mod tests;
@@ -21,6 +22,7 @@ use crate::explorer_view::ExplorerAction;
 use crate::util::*;
 use openidea_plugin::host::{self, Command};
 use openidea_plugin::hover::{Document, Hover, HoverProvider};
+use openidea_plugin::language_features::{DocumentLink, LanguageFeatures};
 use openidea_plugin::providers::{CompletionItem, Providers};
 use openidea_plugin::views::{View, ViewEvent, Views};
 use openidea_plugin::{Context, Error, Event, Invocation, LogLevel, Plugin, Position, register_plugin};
@@ -196,6 +198,12 @@ impl HoverProvider for TerraformTools {
     }
 }
 
+impl LanguageFeatures for TerraformTools {
+    fn document_links(&mut self, doc: &Document) -> Vec<DocumentLink> {
+        navigation::document_links(doc)
+    }
+}
+
 impl Views for TerraformTools {
     fn render(
         &mut self,
@@ -224,4 +232,4 @@ impl Views for TerraformTools {
     }
 }
 
-register_plugin!(TerraformTools, views, hover, providers);
+register_plugin!(TerraformTools, views, hover, providers, language_features);

@@ -1,6 +1,6 @@
 id = "jackiesre721.terraform"
 name = "Terraform Tools"
-version = "0.1.0"
+version = "0.1.1"
 description = "Terraform development in OpenIDEA: terraform-ls integration, snippets, provider requirement completion, workflow commands, module/provider explorer, and an interactive plan architecture graph."
 authors = ["OpenIDEA contributors"]
 homepage = "https://github.com/jackiesre721/openidea-terraform"
@@ -107,7 +107,7 @@ icon = "module"
 location = "left"
 
 [[contributes.providers]]
-kinds = ["hover", "completion"]
+kinds = ["hover", "completion", "document-links"]
 languages = ["terraform", "terraform-vars"]
 
 [[contributes.providers]]
