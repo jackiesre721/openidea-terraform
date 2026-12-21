@@ -56,13 +56,15 @@ fn explorer_lists_modules_and_providers() {
     let Body::Tree(items) = view.body else { panic!("expected tree") };
     let labels: Vec<(&str, Option<&str>)> =
         items.iter().map(|item| (item.label.as_str(), item.parent.as_deref())).collect();
-    assert!(labels.contains(&("Modules", None)));
-    assert!(labels.contains(&("vpc", Some("sec:modules"))));
+    assert!(labels.contains(&("Modules & environments", None)));
+    assert!(labels.contains(&(".", Some("sec:modules"))));
+    assert!(labels.contains(&("modules/vpc", Some("sec:modules"))));
+    assert!(labels.contains(&("vpc", Some("dir:0"))));
     assert!(labels.contains(&("Providers", None)));
     assert!(labels.contains(&("aws", Some("sec:providers"))));
 
     // Clicking the local module opens its main.tf; clicking the provider opens docs.
-    plugin.handle(EXPLORER_VIEW, ViewEvent::Activate("m:0".into()), &host.invocation()).unwrap();
+    plugin.handle(EXPLORER_VIEW, ViewEvent::Activate("m:0:0".into()), &host.invocation()).unwrap();
     assert_eq!(host.opened_locations(), vec![("modules/vpc/main.tf".to_string(), 0, 0)]);
     plugin.handle(EXPLORER_VIEW, ViewEvent::Activate("p:0".into()), &host.invocation()).unwrap();
     assert_eq!(
@@ -91,12 +93,12 @@ fn explorer_collapses_sections() {
         Body::Tree(items) => items.len(),
         _ => 0,
     };
-    assert_eq!(count(&mut plugin), 2);
+    assert_eq!(count(&mut plugin), 3);
     plugin.handle(EXPLORER_VIEW, ViewEvent::Collapse("sec:modules".into()), &host.invocation()).unwrap();
     assert_eq!(count(&mut plugin), 1);
     assert_eq!(host.refreshed_views(), vec![EXPLORER_VIEW.to_string()]);
     plugin.handle(EXPLORER_VIEW, ViewEvent::Expand("sec:modules".into()), &host.invocation()).unwrap();
-    assert_eq!(count(&mut plugin), 2);
+    assert_eq!(count(&mut plugin), 3);
 }
 
 #[test]
@@ -610,4 +612,28 @@ fn plan_report_command_reads_the_saved_plan() {
     let mut plugin = TerraformTools::default();
     plugin.run_command("plan-report", &host.invocation(), None).unwrap();
     assert_eq!(host.process_runs().len(), 1);
+}
+
+#[test]
+fn explorer_maps_environments_with_workspace_and_plan_state() {
+    let host = host_with_project();
+    host.add_file(
+        "environments/dev/main.tf",
+        "resource \"terraform_data\" \"x\" {}\nmodule \"rds\" { source = \"./rds\" }\n",
+    );
+    host.add_file("environments/dev/.terraform/environment", "staging\n");
+    host.add_file("environments/dev/.openidea.tfplan", "binary");
+    host.add_file("environments/dev/rds/main.tf", "resource \"terraform_data\" \"db\" {}\n");
+    let mut plugin = TerraformTools::default();
+    let view = plugin.render(EXPLORER_VIEW, None, &host.invocation()).unwrap();
+    let Body::Tree(items) = view.body else { panic!("expected tree") };
+    let dev = items.iter().find(|item| item.key == "dir:0").expect("dev directory");
+    assert_eq!(dev.label, "environments/dev");
+    let detail = dev.detail.as_deref().unwrap_or("");
+    assert!(detail.contains("ws staging"), "{detail}");
+    assert!(detail.contains("initialized"), "{detail}");
+    assert!(detail.contains("plan ready"), "{detail}");
+    assert!(detail.contains("1 resources"), "{detail}");
+    let child = items.iter().find(|item| item.key == "m:0:0").expect("module call");
+    assert_eq!(child.parent.as_deref(), Some("dir:0"));
 }

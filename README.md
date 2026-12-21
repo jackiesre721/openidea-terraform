@@ -70,7 +70,7 @@
 - **编辑器标签栏**：打开 `.tf` / `.tfvars` 文件后，编辑器右上角出现 ▶（生成计划并可视化）和架构图标（查看架构图）两个按钮。
 - **编辑器右键菜单**：在 Terraform 文件上右键，可直接看到 Plan & Visualize、Show Architecture、Validate、Format Files、Init、Show Outputs。
 - **通知提示**：首次打开 `.tf` 文件激活插件时会弹出一条带操作按钮的提示（同一台机器 12 小时内只提示一次）。
-- **左侧工具窗**：**Terraform Explorer**（模块与提供商）。
+- **左侧工具窗**：**Terraform Explorer**（环境/模块地图：按目录列出根模块与子模块，显示 Workspace、是否初始化、计划状态、资源/数据源数量，以及该目录调用的 module 与提供商；点击目录或模块可跳转）。
 - **底部工具窗**：**Terraform Architecture**（架构图）。
 - **Search Everywhere / Tools 菜单**：所有 `Terraform: …` 命令。
 

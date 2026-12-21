@@ -2,10 +2,11 @@
 //! handles its button/collapse/activate events.
 
 use crate::util::{project_lock_files, project_tf_files, truncate};
-use crate::{EXPLORER_VIEW, TerraformTools, explore};
+use crate::{EXPLORER_VIEW, TerraformTools, explore, status};
 use openidea_plugin::host;
 use openidea_plugin::views::{Body, Button, TreeItem, View, ViewEvent};
 use openidea_plugin::{Error, Invocation};
+use std::collections::BTreeMap;
 
 #[derive(Clone)]
 pub(crate) enum ExplorerAction {
@@ -44,27 +45,85 @@ impl TerraformTools {
         };
         let mut items: Vec<TreeItem> = Vec::new();
 
-        if !explorer.modules.is_empty() {
+        // Environment / module map: one expandable entry per directory that
+        // contains Terraform files, with its workspace, init state, plan
+        // freshness and resource counts, plus the module calls it makes.
+        let mut by_dir: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+        for (path, text) in &files {
+            let dir = path.rsplit_once('/').map_or(String::new(), |(dir, _)| dir.to_owned());
+            by_dir.entry(dir).or_default().push((path.clone(), text.clone()));
+        }
+        let mut calls_by_dir: BTreeMap<String, Vec<&explore::ModuleRef>> = BTreeMap::new();
+        for module in &explorer.modules {
+            let dir = module.file.rsplit_once('/').map_or(String::new(), |(dir, _)| dir.to_owned());
+            calls_by_dir.entry(dir).or_default().push(module);
+        }
+        if !by_dir.is_empty() {
             let collapsed = self.has_collapsed("sec:modules");
             items.push(
-                TreeItem::new("sec:modules", "Modules")
+                TreeItem::new("sec:modules", if zh { "模块与环境" } else { "Modules & environments" })
                     .icon("module")
-                    .detail(&explorer.modules.len().to_string())
+                    .detail(&by_dir.len().to_string())
                     .expandable(!collapsed),
             );
             if !collapsed {
-                for (index, module) in explorer.modules.iter().enumerate() {
-                    let key = format!("m:{index}");
-                    let mut detail = format!("{} · {}", kind_label(&module.kind), truncate(&module.source, 64));
-                    if let Some(version) = module.version.as_deref().filter(|v| !v.is_empty()) {
-                        detail.push_str(&format!(" · {version}"));
+                for (dir_index, (dir, dir_files)) in by_dir.iter().enumerate() {
+                    let key = format!("dir:{dir_index}");
+                    let state = status::module_state(&project, dir);
+                    let summary = explore::ModuleSummary::from_files(dir_files);
+                    let mut parts: Vec<String> = Vec::new();
+                    parts.push(format!("ws {}", state.workspace));
+                    parts.push(if state.initialized {
+                        if zh { "已初始化" } else { "initialized" }.to_owned()
+                    } else {
+                        if zh { "未初始化" } else { "not initialized" }.to_owned()
+                    });
+                    parts.push(match (state.has_plan, state.plan_stale) {
+                        (false, _) => if zh { "无计划" } else { "no plan" }.to_owned(),
+                        (true, true) => if zh { "计划过期" } else { "plan stale" }.to_owned(),
+                        (true, false) => if zh { "计划就绪" } else { "plan ready" }.to_owned(),
+                    });
+                    if summary.resources > 0 {
+                        parts.push(if zh {
+                            format!("{} 资源", summary.resources)
+                        } else {
+                            format!("{} resources", summary.resources)
+                        });
                     }
-                    let icon = if module.kind == "local" { "folder" } else { "module" };
-                    items.push(TreeItem::new(&key, &module.name).parent("sec:modules").icon(icon).detail(&detail));
-                    if let Some(path) = module.open.clone() {
-                        self.explorer_actions.insert(key, ExplorerAction::Open { path, line: 0 });
-                    } else if let Some(url) = module.url.clone() {
-                        self.explorer_actions.insert(key, ExplorerAction::Url(url));
+                    if summary.data_sources > 0 {
+                        parts.push(if zh {
+                            format!("{} 数据源", summary.data_sources)
+                        } else {
+                            format!("{} data", summary.data_sources)
+                        });
+                    }
+                    let detail = parts.join(" · ");
+                    let label = if dir.is_empty() { "." } else { dir.as_str() };
+                    let calls = calls_by_dir.get(dir).map(Vec::as_slice).unwrap_or(&[]);
+                    items.push(
+                        TreeItem::new(&key, label)
+                            .parent("sec:modules")
+                            .icon("folder")
+                            .detail(&detail)
+                            .expandable(!calls.is_empty()),
+                    );
+                    if let Some((first_file, _)) = dir_files.first() {
+                        self.explorer_actions
+                            .insert(key.clone(), ExplorerAction::Open { path: first_file.clone(), line: 0 });
+                    }
+                    for (call_index, module) in calls.iter().enumerate() {
+                        let child_key = format!("m:{dir_index}:{call_index}");
+                        let mut detail = format!("{} · {}", kind_label(&module.kind), truncate(&module.source, 64));
+                        if let Some(version) = module.version.as_deref().filter(|v| !v.is_empty()) {
+                            detail.push_str(&format!(" · {version}"));
+                        }
+                        let icon = if module.kind == "local" { "folder" } else { "module" };
+                        items.push(TreeItem::new(&child_key, &module.name).parent(&key).icon(icon).detail(&detail));
+                        if let Some(path) = module.open.clone() {
+                            self.explorer_actions.insert(child_key, ExplorerAction::Open { path, line: 0 });
+                        } else if let Some(url) = module.url.clone() {
+                            self.explorer_actions.insert(child_key, ExplorerAction::Url(url));
+                        }
                     }
                 }
             }
