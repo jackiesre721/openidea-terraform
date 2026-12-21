@@ -6,6 +6,7 @@
 //! references and the changed attributes shown in the details panel. Values
 //! marked sensitive in the plan are masked so secrets never reach the web view.
 
+use crate::util::truncate;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -487,17 +488,7 @@ fn preview(value: &Value) -> String {
         Value::Null => "null".to_owned(),
         other => serde_json::to_string(other).unwrap_or_default(),
     };
-    truncate_chars(&text, MAX_VALUE_CHARS)
-}
-
-fn truncate_chars(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        text.to_owned()
-    } else {
-        let mut out: String = text.chars().take(max.saturating_sub(1)).collect();
-        out.push('…');
-        out
-    }
+    truncate(&text, MAX_VALUE_CHARS)
 }
 
 /// Removes `[...]` instance keys: `aws_subnet.a["x"].id` → `aws_subnet.a.id`.
@@ -1056,7 +1047,7 @@ mod tests {
 
     #[test]
     fn parses_a_real_terraform_plan_fixture() {
-        let plan: Value = serde_json::from_str(include_str!("../tests/fixtures/terraform-data-plan.json")).unwrap();
+        let plan: Value = serde_json::from_str(include_str!("../resources/testdata/terraform-data-plan.json")).unwrap();
         let model = build(&plan, &SourceIndex::default(), ".openidea.tfplan", 1700000000);
         assert_eq!(model.terraform_version.as_deref(), Some("1.9.8"));
         assert_eq!(model.format_version.as_deref(), Some("1.2"));

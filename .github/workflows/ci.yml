@@ -15,7 +15,10 @@ jobs:
           components: clippy, rustfmt
           targets: wasm32-wasip2
       - uses: Swatinem/rust-cache@v2
-      - run: ./scripts/setup-sdk.sh
+      - name: Checkout OpenIDEA plugin SDK
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch main https://github.com/l0ng-ai/openidea.git ../openidea
+          git -C ../openidea sparse-checkout set sdk/rust/openidea-plugin
       - run: cargo fmt -p openidea-plugin-terraform -- --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked

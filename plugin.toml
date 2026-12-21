@@ -6,7 +6,7 @@ authors = ["OpenIDEA contributors"]
 homepage = "https://github.com/jackiesre721/openidea-terraform"
 license = "Apache-2.0"
 categories = ["tools"]
-icon = "icons/terraform.svg"
+icon = "resources/icons/terraform.svg"
 engines.openidea = "^1.19"
 wasm = "dist/plugin.wasm"
 activation = ["on-command:*", "on-language:terraform", "on-language:terraform-stack", "on-language:terraform-deploy", "on-language:terraform-mock", "on-language:terraform-search", "on-language:terraform-policy", "on-language:terraform-policytest", "on-view:arch", "on-view:explorer", "on-event:terminal-exited"]
@@ -98,7 +98,7 @@ id = "arch"
 title = "Terraform Architecture"
 icon = "toolwindow-hierarchy"
 location = "bottom"
-web = "web/index.html"
+web = "resources/web/index.html"
 
 [[contributes.views]]
 id = "explorer"
@@ -176,28 +176,28 @@ command = "output"
 when = "editorLang == terraform || editorLang == terraform-vars"
 
 [[contributes.languages]]
-path = "languages/terraform-stack.toml"
+path = "resources/languages/terraform-stack.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-deploy.toml"
+path = "resources/languages/terraform-deploy.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-mock.toml"
+path = "resources/languages/terraform-mock.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-search.toml"
+path = "resources/languages/terraform-search.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-policy.toml"
+path = "resources/languages/terraform-policy.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-policytest.toml"
+path = "resources/languages/terraform-policytest.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-version.toml"
+path = "resources/languages/terraform-version.toml"
 
 [[contributes.languages]]
-path = "languages/terraform-state.toml"
+path = "resources/languages/terraform-state.toml"
 
 [contributes.settings]
 title = "Terraform Tools"
@@ -205,4 +205,4 @@ schema = "settings.schema.json"
 
 [[contributes.snippets]]
 language = "terraform"
-path = "snippets/terraform.json"
+path = "resources/snippets/terraform.json"

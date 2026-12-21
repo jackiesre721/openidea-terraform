@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs terraform-ls into OpenIDEA's managed tools directory (when present)
 # and ~/.local/bin, so completion/diagnostics/formatting can start.
-# Usage: scripts/install-terraform-ls.sh [version]
+# Usage: resources/scripts/install-terraform-ls.sh [version]
 set -euo pipefail
 version="${1:-0.39.1}"
 case "$(uname -s)" in

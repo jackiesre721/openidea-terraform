@@ -1,7 +1,5 @@
 /target
-/sdk/
-/.cache/
 .DS_Store
 *.swp
 *.local
-dist/*.sources
+/dist/

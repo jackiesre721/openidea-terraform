@@ -4,7 +4,7 @@
 
 > 文件类型对齐 vscode-terraform：内置 `.tf` / `.tfvars` / `.hcl` 之外，插件额外贡献 `.tfcomponent.hcl`、`.tfdeploy.hcl`、`.tfmock.hcl`、`.tfquery.hcl`、`.policy.hcl`、`.policytest.hcl`（HCL 语法 + terraform-ls，需要允许 `process:terraform-ls`）、`.terraform-version` 和 `.tfstate`。
 >
-> OpenIDEA 已经内置 HCL/Terraform 语法高亮（tree-sitter）和文件图标，但**不自带 `terraform-ls` 二进制**。要让补全、实时诊断、跳转、悬停和格式化工作，需要先安装 `terraform-ls`（推荐 0.39+；可用 `scripts/install-terraform-ls.sh` 安装到 OpenIDEA 托管工具目录 `tools/terraform-ls/bin`）。Provider 级别（如 `aws_instance` 的属性）补全和文档还要求先在模块目录执行 `Terraform: Init` 下载 provider schema。
+> OpenIDEA 已经内置 HCL/Terraform 语法高亮（tree-sitter）和文件图标，但**不自带 `terraform-ls` 二进制**。要让补全、实时诊断、跳转、悬停和格式化工作，需要先安装 `terraform-ls`（推荐 0.39+；可用 `resources/scripts/install-terraform-ls.sh` 安装到 OpenIDEA 托管工具目录 `tools/terraform-ls/bin`）。Provider 级别（如 `aws_instance` 的属性）补全和文档还要求先在模块目录执行 `Terraform: Init` 下载 provider schema。
 
 ## 功能对照
 
@@ -58,7 +58,7 @@
 | Module / Provider Explorer | 本插件 | 左侧工具窗列出模块来源与提供商文档链接 |
 | HCP Terraform / MCP Server | 未实现 | 当前专注本地开发体验；HCP 需要额外网络/密钥权限，MCP 可先用外部配置接入 `hashicorp/terraform-mcp-server` |
 
-> 重要：OpenIDEA 不自带 `terraform-ls` 二进制。需要安装 `terraform-ls`（推荐 0.39+，可用 `./scripts/install-terraform-ls.sh` 安装到 OpenIDEA 的托管工具目录 `.../ai.l0ng.openidea/tools/terraform-ls/bin` 与 `~/.local/bin`）。安装后若状态栏语言服务器曾显示缺失，执行一次 **Restart Language Servers** 或重新打开项目即可。
+> 重要：OpenIDEA 不自带 `terraform-ls` 二进制。需要安装 `terraform-ls`（推荐 0.39+，可用 `./resources/scripts/install-terraform-ls.sh` 安装到 OpenIDEA 的托管工具目录 `.../ai.l0ng.openidea/tools/terraform-ls/bin` 与 `~/.local/bin`）。安装后若状态栏语言服务器曾显示缺失，执行一次 **Restart Language Servers** 或重新打开项目即可。
 >
 > Provider 级别的属性补全、悬停文档和深度校验依赖 `terraform init` 下载的 schema：在对应模块/环境目录执行 `Terraform: Init`（或终端 `terraform init`）后，`terraform-ls` 会索引 provider schema。
 
@@ -120,15 +120,13 @@
 
 ## 安装
 
-需要 OpenIDEA（插件 API ≥ 1.19）和 [terraform-ls](https://github.com/hashicorp/terraform-ls)（补全、诊断、跳转、格式化依赖它；`scripts/install-terraform-ls.sh` 可一键安装到 OpenIDEA 托管工具目录与 `~/.local/bin`）。
+需要 OpenIDEA（插件 API ≥ 1.19）和 [terraform-ls](https://github.com/hashicorp/terraform-ls)（补全、诊断、跳转、格式化依赖它；`resources/scripts/install-terraform-ls.sh` 可一键安装到 OpenIDEA 托管工具目录与 `~/.local/bin`）。
 
 ```sh
 git clone https://github.com/jackiesre721/openidea-terraform.git
 cd openidea-terraform
 
-# 仓库已包含构建好的 dist/plugin.wasm；修改源码后重新构建：
-# 先准备 OpenIDEA 插件 SDK（不随仓库分发；优先复用本地 openidea 源码，否则稀疏拉取到 .cache/）
-./scripts/setup-sdk.sh
+# 修改源码后重新构建（SDK 默认引用同级仓库：../openidea/sdk/rust/openidea-plugin）
 ./build.sh
 
 # 方式 A：直接作为链接插件加载（开发时热重载）
@@ -150,30 +148,34 @@ openidea-plugin link .
 ├── build.sh                   # 编译为 dist/plugin.wasm
 ├── settings.schema.json       # 插件设置页
 ├── src/
-│   ├── lib.rs                 # Plugin / Views / Providers 实现、命令、消息协议、校验诊断
+│   ├── lib.rs                 # 插件入口：状态、trait 实现与命令分发
+│   ├── commands.rs            # CLI 工作流：validate/fmt/outputs/workspace/提示/bug report
+│   ├── arch_view.rs           # 架构视图：plan 加载与缓存、Web 消息、终端事件
+│   ├── explorer_view.rs       # Terraform Explorer 树视图与交互
+│   ├── util.rs                # Terraform 调用、模块目录解析、文件扫描、格式化辅助
 │   ├── docs.rs                # Terraform 内置函数/块/参数/类型的悬停文档与补全
 │   ├── plan.rs                # terraform show -json → GraphModel（模块、引用边、属性 diff、脱敏）
-│   └── explore.rs             # .tf 词法读取：模块/提供商扫描、lock 文件版本、资源声明定位
-├── web/                       # 架构图 Web 视图（无外部依赖、无网络）
-│   ├── index.html
-│   ├── style.css
-│   └── app.js                 # SVG 布局/交互、列表、详情面板、中英文文案
-├── languages/                 # Stack/Deploy/Mock/Search/Policy/PolicyTest/Version/State 语言定义
-├── snippets/terraform.json    # Terraform 代码片段
-├── locales/zh-CN.json         # 界面中文翻译
-├── icons/terraform.svg        # 插件图标
-├── tests/fixtures/            # 由真实 terraform plan 生成的 JSON fixture
-├── scripts/
-│   ├── install-terraform-ls.sh
-│   └── setup-sdk.sh           # 链接/拉取 OpenIDEA 插件 SDK（不入库）
-└── dist/plugin.wasm           # 已构建的 wasm 组件（可安装包）
+│   ├── explore.rs             # .tf 词法读取：模块/提供商扫描、lock 文件版本、资源声明定位
+│   └── tests.rs               # 插件集成测试（MockHost）
+├── resources/
+│   ├── web/                   # 架构图 Web 视图（无外部依赖、无网络）
+│   │   ├── index.html
+│   │   ├── i18n.js            # 中英文静态文案
+│   │   ├── style.css
+│   │   └── app.js             # SVG 布局/交互、列表、详情面板
+│   ├── languages/             # Stack/Deploy/Mock/Search/Policy/PolicyTest/Version/State 语言定义
+│   ├── snippets/terraform.json    # Terraform 代码片段
+│   ├── icons/terraform.svg        # 插件图标
+│   ├── testdata/                  # 由真实 terraform plan 生成的 JSON fixture
+│   └── scripts/
+│       └── install-terraform-ls.sh
+└── locales/zh-CN.json         # 界面中文翻译
 ```
 
 常用命令（在仓库根目录执行）：
 
 ```sh
-# 0. 准备 OpenIDEA 插件 SDK（仅构建需要，不在本仓库内）
-./scripts/setup-sdk.sh
+# 0. OpenIDEA 插件 SDK 默认引用同级仓库 ../openidea/sdk/rust/openidea-plugin
 
 # 1. 单元测试（MockHost + 纯函数 + 真实 plan JSON fixture）
 cargo test
@@ -188,9 +190,9 @@ openidea-plugin check .
 openidea-plugin link .
 ```
 
-`terraform-ls` 安装：`./scripts/install-terraform-ls.sh`（默认 0.39.1，可传版本号）。
+`terraform-ls` 安装：`./resources/scripts/install-terraform-ls.sh`（默认 0.39.1，可传版本号）。
 
-Web 视图与插件的消息协议（`web/app.js` ↔ `src/lib.rs`）：
+Web 视图与插件的消息协议（`resources/web/app.js` ↔ `src/lib.rs`）：
 
 - 页面 → 插件：`{op:"ready"}`、`{op:"plan"}`、`{op:"reload"}`、`{op:"open", file, line}`。
 - 插件 → 页面：`{type:"init", locale}`、`{type:"model", model}`、`{type:"empty"}`、`{type:"status", state, message?}`（`state` 为 `planning | parsing | ready | error`）。
