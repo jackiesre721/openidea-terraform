@@ -1,6 +1,6 @@
 [package]
 name = "openidea-plugin-terraform"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 description = "Terraform Tools plugin for OpenIDEA"
 license = "Apache-2.0"
