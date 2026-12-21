@@ -283,7 +283,7 @@ impl TerraformTools {
         let locale = host::locale();
         let title = format!("Terraform Tools: {}", first_line(problem, 72));
         let body = format!(
-            "### Problem description\n\n{problem}\n\n### Environment\n\n- Plugin: `openidea.terraform` {plugin_version}\n- IDE locale: {locale}\n- Platform: {}/{} {}\n- Terraform CLI: {terraform}\n- Language server: terraform-ls (see Settings › Tools)\n\n### Steps to reproduce\n\n1. \n2. \n\n### Expected vs actual\n\n",
+            "### Problem description\n\n{problem}\n\n### Environment\n\n- Plugin: `jackiesre721.terraform` {plugin_version}\n- IDE locale: {locale}\n- Platform: {}/{} {}\n- Terraform CLI: {terraform}\n- Language server: terraform-ls (see Settings › Tools)\n\n### Steps to reproduce\n\n1. \n2. \n\n### Expected vs actual\n\n",
             std::env::consts::OS,
             std::env::consts::ARCH,
             host_env_detail()

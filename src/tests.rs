@@ -117,14 +117,14 @@ fn activation_shows_an_actionable_hint_once() {
     let host = host_with_project();
     host.set_declared_commands(&["plan-visualize", "visualize"]);
     let mut plugin = TerraformTools::default();
-    plugin.activate(&host.context("openidea.terraform")).unwrap();
+    plugin.activate(&host.context("jackiesre721.terraform")).unwrap();
     let hints = host.notifications_with_actions();
     assert_eq!(hints.len(), 1);
     assert_eq!(hints[0].notification.title, "Terraform Tools is ready");
     let commands: Vec<&str> = hints[0].actions.iter().map(|a| a.command.as_str()).collect();
     assert_eq!(commands, ["plan-visualize", "visualize"]);
     // Activating again inside the throttle window stays quiet.
-    plugin.activate(&host.context("openidea.terraform")).unwrap();
+    plugin.activate(&host.context("jackiesre721.terraform")).unwrap();
     assert_eq!(host.notifications_with_actions().len(), 1);
 }
 

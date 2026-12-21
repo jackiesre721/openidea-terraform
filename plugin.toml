@@ -1,4 +1,4 @@
-id = "openidea.terraform"
+id = "jackiesre721.terraform"
 name = "Terraform Tools"
 version = "0.1.0"
 description = "Terraform development in OpenIDEA: terraform-ls integration, snippets, provider requirement completion, workflow commands, module/provider explorer, and an interactive plan architecture graph."
