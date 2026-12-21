@@ -126,7 +126,7 @@
 git clone https://github.com/jackiesre721/openidea-terraform.git
 cd openidea-terraform
 
-# 修改源码后重新构建（SDK 默认引用同级仓库：../openidea/sdk/rust/openidea-plugin）
+# 修改源码后重新构建（依赖的 OpenIDEA 插件 SDK 由 Cargo 从 GitHub 拉取）
 ./build.sh
 
 # 方式 A：直接作为链接插件加载（开发时热重载）
@@ -175,8 +175,6 @@ openidea-plugin link .
 常用命令（在仓库根目录执行）：
 
 ```sh
-# 0. OpenIDEA 插件 SDK 默认引用同级仓库 ../openidea/sdk/rust/openidea-plugin
-
 # 1. 单元测试（MockHost + 纯函数 + 真实 plan JSON fixture）
 cargo test
 
