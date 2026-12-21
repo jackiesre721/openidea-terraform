@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terraform Architecture</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="title-group">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M12 3l7 4v8l-7 4-7-4V7z"/>
+            <circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/>
+            <path d="M12 14v5M7 8l3.2 2M17 8l-3.2 2"/>
+          </svg>
+        </span>
+        <div class="title-text">
+          <h1 id="title">Terraform Architecture</h1>
+          <p id="meta" class="meta"></p>
+        </div>
+      </div>
+      <div class="actions">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+          </svg>
+          <input id="search" type="search" placeholder="Filter resources" aria-label="Filter resources" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="segmented" role="tablist" aria-label="View mode">
+          <button id="tab-graph" type="button" role="tab" aria-selected="true" aria-controls="graph-view">Graph</button>
+          <button id="tab-list" type="button" role="tab" aria-selected="false" aria-controls="list-view">List</button>
+        </div>
+        <button id="btn-reload" class="btn ghost" type="button">Reload plan</button>
+        <button id="btn-plan" class="btn primary" type="button">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="btn-plan-label">Plan &amp; Visualize</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="progress" class="progress" hidden></div>
+    <section id="summary" class="summary" aria-label="Plan summary"></section>
+
+    <main class="workspace">
+      <div id="canvas-wrap" class="canvas-wrap">
+        <div id="graph-view" class="graph-view" role="tabpanel" aria-labelledby="tab-graph">
+          <svg id="graph" role="img" aria-label="Terraform resource architecture">
+            <g id="viewport"></g>
+          </svg>
+          <div id="hint" class="hint">Drag to pan · Scroll to zoom · Click a resource for details</div>
+          <div class="zoom-controls">
+            <button id="zoom-out" class="zoom-btn" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="zoom-in" class="zoom-btn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+            <button id="zoom-fit" class="zoom-btn" type="button" title="Fit to view">Fit</button>
+          </div>
+        </div>
+
+        <div id="list-view" class="list-view" role="tabpanel" aria-labelledby="tab-list" hidden>
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th id="th-action" scope="col">Action</th>
+                  <th id="th-address" scope="col">Address</th>
+                  <th id="th-type" scope="col">Type</th>
+                  <th id="th-module" scope="col">Module</th>
+                  <th id="th-provider" scope="col">Provider</th>
+                </tr>
+              </thead>
+              <tbody id="list-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="empty" class="empty" hidden>
+          <div class="empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+              <path d="M12 3l7 4v8l-7 4-7-4V7z"/>
+              <path d="M12 3v8m0 0l7-4m-7 4L5 7" opacity=".5"/>
+            </svg>
+          </div>
+          <h2 id="empty-title"></h2>
+          <p id="empty-body"></p>
+          <button id="empty-plan" class="btn primary" type="button">Plan &amp; Visualize</button>
+        </div>
+      </div>
+
+      <aside id="details" class="details" aria-label="Details">
+        <div id="details-default"></div>
+        <div id="details-body" hidden></div>
+      </aside>
+    </main>
+
+    <footer id="statusbar" class="statusbar">
+      <span id="status-text" class="status-text" role="status" aria-live="polite"></span>
+      <span id="status-right" class="status-right"></span>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,208 @@
+id = "openidea.terraform"
+name = "Terraform Tools"
+version = "0.1.0"
+description = "Terraform development in OpenIDEA: terraform-ls integration, snippets, provider requirement completion, workflow commands, module/provider explorer, and an interactive plan architecture graph."
+authors = ["OpenIDEA contributors"]
+homepage = "https://github.com/jackiesre721/openidea-terraform"
+license = "Apache-2.0"
+categories = ["tools"]
+icon = "icons/terraform.svg"
+engines.openidea = "^1.19"
+wasm = "dist/plugin.wasm"
+activation = ["on-command:*", "on-language:terraform", "on-language:terraform-stack", "on-language:terraform-deploy", "on-language:terraform-mock", "on-language:terraform-search", "on-language:terraform-policy", "on-language:terraform-policytest", "on-view:arch", "on-view:explorer", "on-event:terminal-exited"]
+
+[capabilities]
+required = ["project.read", "storage", "editor.read"]
+optional = ["process:terraform", "process:terraform-ls"]
+
+[[contributes.commands]]
+id = "init"
+title = "Terraform: Init"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "init-current"
+title = "Terraform: Init Current Folder"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "validate"
+title = "Terraform: Validate"
+category = "Terraform"
+icon = "green-checkmark"
+
+[[contributes.commands]]
+id = "fmt"
+title = "Terraform: Format Files"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "plan"
+title = "Terraform: Plan"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "plan-visualize"
+title = "Terraform: Plan & Visualize"
+category = "Terraform"
+icon = "run"
+
+[[contributes.commands]]
+id = "visualize"
+title = "Terraform: Show Architecture"
+category = "Terraform"
+icon = "toolwindow-hierarchy"
+
+[[contributes.commands]]
+id = "apply"
+title = "Terraform: Apply"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "destroy"
+title = "Terraform: Destroy"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "refresh"
+title = "Terraform: Refresh State"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "output"
+title = "Terraform: Show Outputs"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "bug-report"
+title = "Terraform: Generate Bug Report"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "open-permissions"
+title = "Terraform: Open Plugin Permissions"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "workspace-select"
+title = "Terraform: Select Workspace"
+category = "Terraform"
+
+[[contributes.commands]]
+id = "workspace-new"
+title = "Terraform: New Workspace"
+category = "Terraform"
+
+[[contributes.views]]
+id = "arch"
+title = "Terraform Architecture"
+icon = "toolwindow-hierarchy"
+location = "bottom"
+web = "web/index.html"
+
+[[contributes.views]]
+id = "explorer"
+title = "Terraform Explorer"
+icon = "module"
+location = "left"
+
+[[contributes.providers]]
+kinds = ["hover", "completion"]
+languages = ["terraform", "terraform-vars"]
+
+[[contributes.providers]]
+kinds = ["hover"]
+languages = ["hcl", "terraform-stack", "terraform-deploy", "terraform-mock", "terraform-search", "terraform-policy", "terraform-policytest"]
+
+[[contributes.statusBar]]
+id = "terraform"
+text = "Terraform"
+tooltip = "Terraform: Show Architecture"
+command = "visualize"
+
+[[contributes.menus]]
+menu = "tools"
+command = "visualize"
+
+[[contributes.menus]]
+menu = "tools"
+command = "plan-visualize"
+
+# Editor tab bar buttons while a Terraform file is open.
+[[contributes.menus]]
+menu = "editor.title"
+command = "plan-visualize"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.title"
+command = "visualize"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+# Right-click menu on Terraform files.
+[[contributes.menus]]
+menu = "editor.context"
+command = "plan-visualize"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "visualize"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "validate"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "fmt"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "init"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "init-current"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "output"
+when = "editorLang == terraform || editorLang == terraform-vars"
+
+[[contributes.languages]]
+path = "languages/terraform-stack.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-deploy.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-mock.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-search.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-policy.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-policytest.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-version.toml"
+
+[[contributes.languages]]
+path = "languages/terraform-state.toml"
+
+[contributes.settings]
+title = "Terraform Tools"
+schema = "settings.schema.json"
+
+[[contributes.snippets]]
+language = "terraform"
+path = "snippets/terraform.json"

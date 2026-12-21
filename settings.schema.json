@@ -1,0 +1,22 @@
+{
+  "properties": {
+    "hover.offlineDocs": {
+      "type": "boolean",
+      "title": "Offline language docs in hover",
+      "description": "Append built-in function, block, meta-argument and type documentation to hover even when terraform-ls already provides its own. Leave off to avoid duplicating terraform-ls hover; turn on when the language server is unavailable.",
+      "default": false
+    },
+    "completion.providerRequirements": {
+      "type": "boolean",
+      "title": "Complete provider requirements",
+      "description": "Suggest common providers, source addresses and source/version/configuration_aliases keys inside required_providers and provider labels.",
+      "default": true
+    },
+    "explorer.maxFiles": {
+      "type": "integer",
+      "title": "Explorer file scan limit",
+      "description": "Maximum number of .tf/.tofu files scanned for Terraform Explorer and source locations (20–5000).",
+      "default": 400
+    }
+  }
+}

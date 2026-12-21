@@ -1,0 +1,7 @@
+id = "terraform-state"
+name = "Terraform State"
+extensions = ["tfstate"]
+line-comment = "//"
+block-comment = ["/*", "*/"]
+indent = { tab-size = 2, insert-spaces = true }
+tree-sitter = "json"

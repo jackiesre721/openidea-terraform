@@ -1,0 +1,5 @@
+id = "terraform-version"
+name = "Terraform Version"
+filenames = [".terraform-version"]
+line-comment = "#"
+indent = { tab-size = 2, insert-spaces = true }

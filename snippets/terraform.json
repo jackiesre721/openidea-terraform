@@ -1,0 +1,276 @@
+{
+  "Resource": {
+    "prefix": [
+      "resource",
+      "res"
+    ],
+    "body": [
+      "resource \"${1:aws_instance}\" \"${2:example}\" {",
+      "  ami           = \"${3:ami-12345678}\"",
+      "  instance_type = \"${4:t3.micro}\"",
+      "}"
+    ],
+    "description": "A managed resource block"
+  },
+  "Data source": {
+    "prefix": [
+      "data"
+    ],
+    "body": [
+      "data \"${1:aws_ami}\" \"${2:example}\" {",
+      "  ${3:most_recent = true}",
+      "}"
+    ],
+    "description": "A data source block"
+  },
+  "Variable": {
+    "prefix": [
+      "variable",
+      "var"
+    ],
+    "body": [
+      "variable \"${1:name}\" {",
+      "  type        = ${2:string}",
+      "  description = \"${3:Describe this variable}\"",
+      "  default     = ${4:null}",
+      "}"
+    ],
+    "description": "An input variable block"
+  },
+  "Output": {
+    "prefix": [
+      "output",
+      "out"
+    ],
+    "body": [
+      "output \"${1:name}\" {",
+      "  value       = ${2:resource.example.id}",
+      "  description = \"${3:Describe this output}\"",
+      "}"
+    ],
+    "description": "An output value block"
+  },
+  "Local values": {
+    "prefix": [
+      "locals",
+      "local"
+    ],
+    "body": [
+      "locals {",
+      "  ${1:name} = ${2:value}",
+      "}"
+    ],
+    "description": "A locals block"
+  },
+  "Module call": {
+    "prefix": [
+      "module",
+      "mod"
+    ],
+    "body": [
+      "module \"${1:name}\" {",
+      "  source  = \"${2:terraform-aws-modules/vpc/aws}\"",
+      "  version = \"${3:5.0.0}\"",
+      "",
+      "  $4",
+      "}"
+    ],
+    "description": "A module call block"
+  },
+  "Provider": {
+    "prefix": [
+      "provider",
+      "prov"
+    ],
+    "body": [
+      "provider \"${1:aws}\" {",
+      "  region = \"${2:us-east-1}\"",
+      "}"
+    ],
+    "description": "A provider configuration block"
+  },
+  "Terraform block": {
+    "prefix": [
+      "terraform",
+      "tf"
+    ],
+    "body": [
+      "terraform {",
+      "  required_version = \"${1:>= 1.5.0}\"",
+      "",
+      "  required_providers {",
+      "    ${2:aws} = {",
+      "      source  = \"${3:hashicorp/aws}\"",
+      "      version = \"${4:~> 5.0}\"",
+      "    }",
+      "  }",
+      "}"
+    ],
+    "description": "Terraform settings and required providers"
+  },
+  "Backend": {
+    "prefix": [
+      "backend"
+    ],
+    "body": [
+      "backend \"${1:s3}\" {",
+      "  ${2:bucket = \"my-state-bucket\"}",
+      "}"
+    ],
+    "description": "A backend block for the terraform block"
+  },
+  "Lifecycle": {
+    "prefix": [
+      "lifecycle",
+      "life"
+    ],
+    "body": [
+      "lifecycle {",
+      "  create_before_destroy = ${1:true}",
+      "  prevent_destroy       = ${2:false}",
+      "  ignore_changes        = [${3:tags}]",
+      "}"
+    ],
+    "description": "A resource lifecycle block"
+  },
+  "Dynamic block": {
+    "prefix": [
+      "dynamic",
+      "dyn"
+    ],
+    "body": [
+      "dynamic \"${1:ingress}\" {",
+      "  for_each = ${2:var.rules}",
+      "  content {",
+      "    ${3:# attributes}",
+      "  }",
+      "}"
+    ],
+    "description": "A dynamic block"
+  },
+  "For expression": {
+    "prefix": [
+      "for"
+    ],
+    "body": [
+      "[for ${1:item} in ${2:list} : ${3:item}]"
+    ],
+    "description": "A for expression"
+  },
+  "Moved block": {
+    "prefix": [
+      "moved"
+    ],
+    "body": [
+      "moved {",
+      "  from = ${1:aws_instance.old}",
+      "  to   = ${2:aws_instance.new}",
+      "}"
+    ],
+    "description": "A moved block to refactor resource addresses"
+  },
+  "Import block": {
+    "prefix": [
+      "import"
+    ],
+    "body": [
+      "import {",
+      "  to = ${1:aws_instance.example}",
+      "  id = \"${2:i-12345678}\"",
+      "}"
+    ],
+    "description": "An import block for existing infrastructure"
+  },
+  "Removed block": {
+    "prefix": [
+      "removed"
+    ],
+    "body": [
+      "removed {",
+      "  from = ${1:aws_instance.example}",
+      "",
+      "  lifecycle {",
+      "    destroy = false",
+      "  }",
+      "}"
+    ],
+    "description": "A removed block that keeps the real object"
+  },
+  "Validation block": {
+    "prefix": [
+      "validation"
+    ],
+    "body": [
+      "validation {",
+      "  condition     = ${1:length(var.name) > 0}",
+      "  error_message = \"${2:Value must not be empty}\"",
+      "}"
+    ],
+    "description": "A variable validation block"
+  },
+  "Provisioner block": {
+    "prefix": [
+      "provisioner",
+      "prov"
+    ],
+    "body": [
+      "provisioner \"${1:local-exec}\" {",
+      "  command = \"${2:echo hello}\"",
+      "}"
+    ],
+    "description": "A provisioner block inside a resource"
+  },
+  "Count": {
+    "prefix": [
+      "count"
+    ],
+    "body": [
+      "count = ${1:1}"
+    ],
+    "description": "The count meta-argument"
+  },
+  "For each meta-argument": {
+    "prefix": [
+      "foreach",
+      "for_each"
+    ],
+    "body": [
+      "for_each = ${1:toset([\"a\", \"b\"])}"
+    ],
+    "description": "The for_each meta-argument"
+  },
+  "Depends on": {
+    "prefix": [
+      "depends"
+    ],
+    "body": [
+      "depends_on = [${1:aws_instance.example}]"
+    ],
+    "description": "The depends_on meta-argument"
+  },
+  "Tags map": {
+    "prefix": [
+      "tags"
+    ],
+    "body": [
+      "tags = {",
+      "  ${1:Name} = \"${2:value}\"",
+      "}"
+    ],
+    "description": "A tags map"
+  },
+  "Check block": {
+    "prefix": [
+      "check"
+    ],
+    "body": [
+      "check \"${1:health}\" {",
+      "  assert {",
+      "    condition     = ${2:condition}",
+      "    error_message = \"${3:Error message}\"",
+      "  }",
+      "}"
+    ],
+    "description": "A continuous validation check block"
+  }
+}

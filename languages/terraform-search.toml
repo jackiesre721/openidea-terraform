@@ -1,0 +1,14 @@
+id = "terraform-search"
+name = "Terraform Search"
+extensions = ["tfquery.hcl"]
+line-comment = "#"
+block-comment = ["/*", "*/"]
+indent = { tab-size = 2, insert-spaces = true }
+tree-sitter = "hcl"
+
+[[language-servers]]
+name = "terraform-ls"
+command = "terraform-ls"
+args = ["serve"]
+root-markers = [".terraform", ".terraform.lock.hcl"]
+install-hint = "Install terraform-ls (https://github.com/hashicorp/terraform-ls), then allow process:terraform-ls in Settings › Plugins"

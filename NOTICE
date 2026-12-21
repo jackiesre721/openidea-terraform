@@ -1,0 +1,13 @@
+OpenIDEA Terraform Tools
+Copyright 2026 OpenIDEA contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository contains only the Terraform Tools plugin. It builds against
+the OpenIDEA plugin SDK (https://github.com/l0ng-ai/openidea, Copyright
+OpenIDEA contributors, Apache License 2.0), which is not included here and is
+linked locally by scripts/setup-sdk.sh.
+
+Hover documentation text in src/docs.rs is original to this project. Terraform
+and provider names are used only to refer to the respective tools and services;
+this project is not affiliated with or endorsed by HashiCorp.
